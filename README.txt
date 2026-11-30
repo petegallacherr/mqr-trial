@@ -1,0 +1,111 @@
+MQR & DCT Consult — Draft 0.7.37
+
+Version 0.7.37
+
+0.7.37 changes:
+- Added “Use separate high / LA threshold” switch beside the SCC DCT cut-offs.
+- Switch ON preserves the existing two-cutoff workflow: below lower cutoff = sealant only; between cutoffs = SA DCT + sealant; at/above LA cutoff = LA DCT + sealant.
+- Switch OFF enables a true single-cutoff workflow: below lower cutoff = sealant only; at/above lower cutoff = antibiotic DCT + sealant using the selected SA product.
+- In single-cutoff mode, clinical/subclinical mastitis-history overrides also use the selected SA product, so no LA product selection/order is required for that herd.
+- LA threshold and LA product controls are disabled/greyed when single-cutoff mode is active.
+- SCC verification table automatically changes to two bands in single-cutoff mode and retains three bands in two-cutoff mode.
+- DCT order totals, tube counts, preferred-product timing checks, cow table and CSV export all follow the selected threshold mode.
+- CSV now records the DCT threshold mode and LA cutoff where applicable.
+- Service-worker cache bumped to v0736.
+
+MQR & DCT Consult — Draft 0.7.31
+
+Version 0.7.31
+
+0.7.31 changes:
+- Built directly from the supplied 0.7.28 GitHub source.
+- Added optional DairySmart mastitis sample-results upload (CSV/XLS/XLSX).
+- Auto-detects DairySmart CowNumber, WhenCaptured, Teat, PathogenResult, PathogenStatus and FullDiagnosis fields.
+- DairySmart results are restricted to the selected 1 June–31 May dairy season; out-of-season and undated results are excluded and shown in Data coverage.
+- Normalises DairySmart teat names to LF/RF/LR/RR.
+- Adds a DairySmart report section with contagious, Gram-positive, Gram-negative, no-growth and unclassified summaries plus sample-level detail.
+- Adds DairySmart results to the individual-cow table, search and recommendation CSV.
+- Mastaplex remains fully supported and independent; either or both testing sources may be supplied.
+- No SCC, mastitis-treatment, SMARTSAMM, DCT eligibility, preferred-product, tube-count or dry-period calculation changes.
+- Service-worker cache bumped to v0729.
+
+
+MQR & DCT Consult — Draft 0.7.28
+
+Version 0.7.28
+
+0.7.28 changes:
+- Added post-report Preferred SA DCT product and Preferred LA DCT product dropdowns in the DCT consultation section.
+- Initial product catalogue: SA — Duramast DC 500, Orbenin Dry Cow; LA — Quadrant DC, Duramast DC 600, Cepravin Dry Cow; plus manual-label-check options.
+- Product selection updates immediately without re-uploading data or rebuilding the consultation.
+- Added cow-level dry-period timing checks using the existing BCS + expected-calving dry-off calculation (50-day fallback when BCS is missing).
+- Added aggregate timing flags to the DCT order box and selected-product details to the individual-cow table.
+- Added selected product, calculated dry-period days, product threshold, and timing check to the recommendation CSV.
+- Timing warnings are deliberately advisory: current NZ label and actual treatment/dry-off date must still be confirmed before authorisation.
+- No SCC, mastitis, DCT eligibility, SMARTSAMM, Mastaplex, or tube-count calculation changes.
+- Service-worker cache bumped to v0728.
+
+
+0.7.27 changes:
+- Added an in-app first-time user guide covering consultation setup, MINDA/Mastaplex exports, upload safeguards, and report outputs.
+- Added a clear required/optional file table for Herd/SCC, full MINDA Treatment Register, previous DCT/ITS, and Mastaplex/Mastatest.
+- Clarified that the full unfiltered MINDA Treatment Register is safe to upload; non-mastitis treatment rows do not need to be manually removed.
+- Added guidance for season-year checks, dated vs legacy SCC headings, historic animals, missing SCC data, and Mastaplex seasonal filtering.
+- Clarified that individual-cow recommendations are exported separately as CSV and intentionally excluded from the farmer PDF.
+- Updated the Treatment Register upload-card wording to match the validated full-register workflow.
+- No mastitis, SCC, DCT, SMARTSAMM, Mastaplex, AMR, or order-estimate calculation changes.
+- Service-worker cache bumped to v0727.
+
+
+0.7.26 changes:
+- Rebalanced the monthly mastitis detail table for easier on-screen and PDF reading.
+- Shortened the two long treatment headings to "Clinical cases" and "NSAID tx only".
+- Moved "Included in trigger %" / "Not included in trigger %" onto smaller second-line sub-headings.
+- Gave the two case columns matching widths so they remain visually balanced.
+- No mastitis case-counting, SMARTSAMM trigger, SCC, DCT, Mastaplex, or AMR calculation changes.
+- Service-worker cache bumped to v0726.
+
+
+0.7.25 changes:
+- Clarified the monthly mastitis trend table headings.
+- "Clinical cases — included in trigger %" identifies the case events used in the SMARTSAMM monthly percentage.
+- "NSAID tx only — not included in trigger %" makes it explicit that NSAID-only treatment records are displayed for context but excluded from the trigger percentage.
+- No mastitis case-counting, SMARTSAMM trigger, SCC, DCT, Mastaplex, or AMR calculation changes.
+- Service-worker cache bumped to v0725.
+
+
+0.7.24 changes:
+- Clarified mastitis cases that do not match the current herd file.
+- Treatment-register records marked H in MINDA's IsHistoricAnimal column are now carried through to the grouped mastitis case event.
+- The Individual cow case review now separates Historic-animal mastitis cases (H) from Other unmatched mastitis cases.
+- Historic-animal cases remain included in the selected-season mastitis totals because the treatment event occurred during the season, but they remain outside current-herd DCT recommendations when they are not present in the herd file.
+- Other unmatched cases are explicitly flagged for cow-ID / herd-file coverage review.
+- No SCC, DCT threshold, monthly trigger, Mastaplex, or AMR calculation changes.
+- Service-worker cache bumped to v0724.
+
+
+Draft 0.7.31 additions
+- Added SCC data verification section to the report.
+- Shows every current-season herd-test date/heading and cow counts with usable SCC values.
+- Shows missing/0 SCC counts.
+- Shows mutually exclusive DCT threshold bands: below sealant threshold, SA band, and at/above LA cutoff.
+- Shows additional >500 and >1,000 high-SCC flags.
+- Adds an expandable on-screen individual-cow SCC source table for all current-season herd tests.
+- Individual source table is screen-only; the summary verification table is included in print/PDF.
+- No SCC, DCT, mastitis, SMARTSAMM, DairySmart, Mastaplex, product, or dry-off calculation logic changed.
+
+
+0.7.37
+- Corrected SCC download instructions and spelling (Calving Date/current season).
+- Updated static mastitis-history wording to reflect both single-cutoff and two-cutoff DCT modes.
+- Bumped CSS/JS cache-busting references and service-worker assets to 0736.
+
+
+0.7.37 experimental MPI ACVM lookup
+- Bundles a condensed local catalogue generated from the supplied MPI RegisteredRegistrations.csv.
+- 1,469 veterinary ACVM registrations are included; repeated condition rows are collapsed.
+- Existing curated AMR product mappings remain first priority and fallback.
+- Unknown MINDA trade names are matched conservatively to MPI trade names.
+- MPI provides registration/trade name/ingredients; NZVA ingredient rules assign the traffic-light category.
+- Unknown/ambiguous ingredient classifications remain Unclassified.
+- No live internet/MPI request is required during report generation.

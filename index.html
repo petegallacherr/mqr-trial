@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#5c4b3a" />
+  <title>MQR & DCT Consult — Draft 0.7.37</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css?v=0737" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">Vet consultation tool · prototype</div>
+      <h1>MQR & DCT Consult</h1>
+      <p class="subtitle">Milk quality review, treatment analysis and dry cow consultation from farm data exports.</p>
+    </div>
+    <span class="pill">Draft 0.7.37</span>
+  </header>
+
+  <main class="page-shell">
+    <section class="notice">
+      <strong>Report-build draft.</strong> This version applies the agreed SCC cure/new/retained logic, groups treatment rows into clinical case events, and reports missing data as unavailable rather than silently treating it as zero. It remains a prototype for validation before clinical use.
+    </section>
+
+    <details class="card instructions-card" id="instructions" open>
+      <summary>
+        <span class="instructions-icon" aria-hidden="true">?</span>
+        <span>
+          <strong>First-time user guide</strong>
+          <small>What to export from MINDA / mastitis-testing and how to use the report</small>
+        </span>
+        <span class="instructions-toggle">Show / hide</span>
+      </summary>
+      <div class="instructions-body">
+        <div class="quick-start-grid">
+          <div class="quick-start-item"><span>1</span><div><strong>Enter the consultation details</strong><small>Select the season start year. A 2025 season means 1 June 2025 to 31 May 2026.</small></div></div>
+          <div class="quick-start-item"><span>2</span><div><strong>Upload the original exports</strong><small>Do not rename columns, delete older herd tests, or manually clean the treatment register.</small></div></div>
+          <div class="quick-start-item"><span>3</span><div><strong>Check the upload messages</strong><small>The app will flag herd-test, date-range, mapping, or missing-data issues before you rely on the report.</small></div></div>
+          <div class="quick-start-item"><span>4</span><div><strong>Generate and review</strong><small>Save the farmer PDF, then export the individual-cow recommendations CSV separately if required.</small></div></div>
+        </div>
+
+        <h3>What files do I need?</h3>
+        <div class="instructions-table-wrap">
+          <table class="instructions-table">
+            <thead><tr><th>File</th><th>Where / what to export</th><th>What the app does</th></tr></thead>
+            <tbody>
+              <tr><td><strong>A · Herd / SCC</strong><br><span class="required">Required</span></td><td>Original MINDA Somatic Cell Count report. Leave all herd-test columns in the file. Remove the “PW”, “Current SCC Exceeded” and “Previous SCC Exceeded” columns. Add the current season’s “Calving Date” and “Pregnancy Diagnosis”, and the next season’s “Expected Calving Date”.</td><td>Dated SCC headings are used to identify the selected season and lock the current-season herd-test count. Older “Most recent / 2nd / 3rd…” files can still be used but require manual confirmation.</td></tr>
+              <tr><td><strong>B · Treatment Register</strong><br><span class="required">Required</span></td><td>MINDA Treatment Register covering the review season. A full register containing non-mastitis treatments is safe to upload.</td><td>The app extracts mastitis records, groups multiple treatment rows for the same cow/date into clinical case events, and keeps NSAID-only records separate from the SMARTSAMM trigger percentage.</td></tr>
+              <tr><td><strong>C · Previous DCT / ITS</strong><br><span class="optional">Optional</span></td><td>Previous dry-off MINDA Treatment Register containing dry-cow antibiotic and teat-sealant treatments.</td><td>Used to summarise previous DCT / sealant use and compare current-season mastitis outcomes. If omitted, those metrics are shown as unavailable.</td></tr>
+              <tr><td><strong>D · Mastaplex / Mastatest</strong><br><span class="optional">Optional</span></td><td>Client culture-results export. It may contain more than one season.</td><td>Only results dated from 1 June to 31 May of the selected season are included. Out-of-season and undated results are excluded and reported in Data coverage.</td></tr>
+              <tr><td><strong>E · DairySmart</strong><br><span class="optional">Optional</span></td><td>DairySmart mastitis sample-results CSV/export. It may contain more than one season.</td><td>The app reads cow number, sample date, teat/quarter, pathogen result/status and diagnosis, then includes only results from the selected 1 June–31 May season.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="instruction-notes-grid">
+          <div class="instruction-note good-note"><strong>Do upload the raw files</strong><span>No need to delete non-mastitis treatments, remove old SCC columns, rename products, or reformat dates before uploading.</span></div>
+          <div class="instruction-note warn-note"><strong>Check the season year</strong><span>If dated MINDA herd tests do not fall inside the selected 1 June–31 May season, report generation is stopped so the season can be corrected.</span></div>
+          <div class="instruction-note"><strong>Historic cows</strong><span>MINDA records marked “H” still count as mastitis events for that season, but cows no longer present in the current herd file are not given current DCT recommendations.</span></div>
+          <div class="instruction-note"><strong>Missing data</strong><span>Blank or zero SCC values are treated as unavailable. An Empty pregnancy status does not require an expected calving date.</span></div>
+        </div>
+
+        <h3>What comes out?</h3>
+        <p class="instructions-copy"><strong>Farmer PDF:</strong> herd-level mastitis trends, SMARTSAMM trigger comparison, treatment / AMR summaries, SCC outcomes, previous DCT / ITS, Mastaplex/DairySmart testing results and DCT order estimate. <strong>Individual-cow recommendations:</strong> remain on screen and are exported as a separate CSV; they are intentionally excluded from the farmer PDF.</p>
+        <p class="instructions-copy subtle"><strong>Tip:</strong> if an upload status or Data coverage message does not look right, fix that before interpreting the clinical outputs. Unknown antimicrobial products are shown as <em>Unclassified</em> rather than assigned an AMR colour by guesswork.</p>
+      </div>
+    </details>
+
+    <section class="card">
+      <div class="section-heading">
+        <div><span class="step">1</span><h2>Consult details</h2></div>
+        <button class="button ghost" id="demoBtn" type="button">Load demo data</button>
+      </div>
+      <div class="form-grid">
+        <label>Farm name<input id="farmName" autocomplete="off" placeholder="Farm / client" /></label>
+        <label>Veterinarian<input id="vetName" autocomplete="off" placeholder="Veterinarian" /></label>
+        <label>Season start year<input id="seasonYear" type="number" min="2000" max="2100" /></label>
+        <label class="herd-test-field">Current-season herd tests<select id="herdTests"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select><span id="herdTestsGuard" class="herd-test-guard neutral">Load the herd / SCC file to verify this automatically.</span></label>
+        <label>Peak cows (No of cows Mated)<input id="peakCows" type="number" min="0" placeholder="e.g. 622" /></label>
+        <label>First calvers (2 year olds)<input id="firstCalvers" type="number" min="0" placeholder="e.g. 152" /></label>
+        <label>SCC threshold — sealant / antibiotic DCT (×1000)<input id="sccTs" type="number" min="0" placeholder="e.g. 150" /></label>
+        <label id="laThresholdField" class="la-threshold-field">SCC cut-off — LA DCT (×1000)<input id="sccLa" type="number" min="0" placeholder="e.g. 250" /></label>
+        <label class="dct-mode-toggle"><span><strong>Use separate high / LA threshold</strong><small>Turn off for a single-cutoff herd: all cows requiring antibiotic DCT use the selected SA product.</small></span><input id="useLaThreshold" type="checkbox" checked /></label>
+      </div>
+      <div class="prescription-panel" aria-labelledby="prescriptionDetailsHeading">
+        <div class="prescription-heading">
+          <div>
+            <span class="prescription-kicker">DCT prescription information</span>
+            <h3 id="prescriptionDetailsHeading">Required prescription details</h3>
+            <p>Complete these fields for the DCT prescription. Missing entries will be highlighted, but they will not stop the consultation report from generating.</p>
+          </div>
+          <span class="prescription-required-badge">Required for prescription</span>
+        </div>
+        <div class="form-grid prescription-grid">
+          <label class="prescription-field" data-prescription-field>
+            <span>Dairy company <span class="field-required">Required</span></span>
+            <select id="dairyCompany">
+              <option value="">Select dairy company</option>
+              <option>Fonterra Co-operative Group</option>
+              <option>Open Country Dairy</option>
+              <option>Synlait Milk</option>
+              <option>Westland Milk Products</option>
+              <option>Tatua Co-operative Dairy Company</option>
+              <option>Oceania Dairy</option>
+              <option>Goodman Fielder New Zealand</option>
+              <option>Danone Nutricia New Zealand</option>
+              <option>OFI New Zealand</option>
+              <option>The a2 Milk Company</option>
+              <option>Miraka (Open Country Dairy)</option>
+              <option>Mataura Valley Milk (Open Country Dairy)</option>
+              <option>Other / not listed</option>
+            </select>
+          </label>
+          <label class="prescription-field" data-prescription-field>
+            <span>Supply number <span class="field-required">Required</span></span>
+            <input id="supplyNumber" autocomplete="off" />
+          </label>
+          <label class="prescription-field" data-prescription-field>
+            <span>LIC / MyHerd PTPT code <span class="field-required">Required</span></span>
+            <input id="ptptCode" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase" />
+          </label>
+          <label class="prescription-field" data-prescription-field>
+            <span>Heifers teat sealed? <span class="field-required">Required</span></span>
+            <select id="heifersSealed"><option value="">Not entered</option><option>Y</option><option>N</option></select>
+          </label>
+          <label class="prescription-field" data-prescription-field>
+            <span>Previous-season BMSCC <span class="field-required">Required</span></span>
+            <input id="bmsccPrevious" type="number" min="0" />
+          </label>
+          <label class="prescription-field" data-prescription-field>
+            <span>Current-season BMSCC <span class="field-required">Required</span></span>
+            <input id="bmsccCurrent" type="number" min="0" />
+          </label>
+          <label class="prescription-field" data-prescription-field>
+            <span>Plan start of calving <span class="field-required">Required</span></span>
+            <input id="calvingStart" type="date" />
+          </label>
+          <label class="prescription-field" data-prescription-field>
+            <span>Expected dry-off date <span class="field-required">Required</span></span>
+            <input id="expectedDryOff" type="date" />
+          </label>
+        </div>
+        <div class="prescription-status" id="prescriptionStatus" aria-live="polite"></div>
+      </div>
+      <p class="hint">Herd-test count is auto-detected and locked from dated MINDA SCC columns when possible. Legacy undated H/T headings require manual confirmation. The low/high SCC threshold is used consistently for new infection, cure and retained-infection classification.</p>
+    </section>
+
+    <section class="card">
+      <div class="section-heading"><div><span class="step">2</span><h2>Upload farm data</h2></div></div>
+      <p class="section-copy">Upload the original MINDA exports. No removal of extra herd-test columns or reformatting of SCC dates is needed.</p>
+      <div class="upload-grid four">
+        <article class="upload-card">
+          <div class="upload-number">A</div>
+          <h3>Herd / SCC data <span class="required">Required</span></h3>
+          <p>Original MINDA Somatic Cell Count CSV. The site reads herd-test month/year from the SCC headings and selects the relevant season automatically.</p>
+          <label class="file-button">Choose file<input id="herdFile" type="file" accept=".csv,.xlsx,.xls" /></label>
+          <div id="herdStatus" class="file-status neutral">No file loaded</div>
+        </article>
+        <article class="upload-card">
+          <div class="upload-number">B</div>
+          <h3>MINDA Treatment Register <span class="required">Required</span></h3>
+          <p>Upload the full Treatment Register for the review season — it does not need to be filtered to mastitis first. The app extracts mastitis records and joins related treatment rows into case events.</p>
+          <label class="file-button">Choose file<input id="mastitisFile" type="file" accept=".csv,.xlsx,.xls" /></label>
+          <div id="mastitisStatus" class="file-status neutral">No file loaded</div>
+        </article>
+        <article class="upload-card">
+          <div class="upload-number">C</div>
+          <h3>Previous DCT / ITS <span class="optional">Optional</span></h3>
+          <p>Previous dry-off MINDA Treatment Register. If omitted, previous DCT/ITS metrics are reported as unavailable.</p>
+          <label class="file-button">Choose file<input id="dctFile" type="file" accept=".csv,.xlsx,.xls" /></label>
+          <div id="dctStatus" class="file-status neutral">No file loaded</div>
+        </article>
+        <article class="upload-card">
+          <div class="upload-number">D</div>
+          <h3>Mastaplex <span class="optional">Optional</span></h3>
+          <p>Mastaplex CSV/export for this client. The report automatically includes only results dated within the selected 1 June–31 May season, so multi-season exports are safe to upload. Undated results are excluded.</p>
+          <label class="file-button">Choose file<input id="mastaplexFile" type="file" accept=".csv,.xlsx,.xls" /></label>
+          <div id="mastaplexStatus" class="file-status neutral">No file loaded</div>
+        </article>
+        <article class="upload-card">
+          <div class="upload-number">E</div>
+          <h3>DairySmart <span class="optional">Optional</span></h3>
+          <p>DairySmart mastitis sample-results CSV/export. Cow number, sample date, teat, pathogen result/status and diagnosis are read automatically. Only results within the selected 1 June–31 May season are included.</p>
+          <label class="file-button">Choose file<input id="dairySmartFile" type="file" accept=".csv,.xlsx,.xls" /></label>
+          <div id="dairySmartStatus" class="file-status neutral">No file loaded</div>
+        </article>
+      </div>
+      <div id="mappingPanel" class="mapping-panel hidden"></div>
+    </section>
+
+    <section class="card action-card">
+      <div>
+        <span class="step">3</span><h2>Generate consultation</h2>
+        <p>Set the preferred dry-cow products first, then build the vet report, DCT order estimate and individual-cow recommendations.</p>
+      </div>
+      <div class="pre-report-product-step no-print">
+        <button id="setDctProductsBtn" class="button secondary product-action-button" type="button" aria-expanded="false" aria-controls="preReportDctProducts"><span class="button-step-number">1</span><span>Set DCT products</span></button>
+        <span id="preReportProductStatus" class="product-step-status">Products not set — CSV product fields will be blank.</span>
+      </div>
+      <div id="preReportDctProducts" class="dct-product-controls pre-report-products hidden no-print" aria-label="Preferred DCT products">
+        <div class="dct-product-control-copy"><strong>Select preferred products for this herd</strong><span>These selections are carried into the report and the individual-cow CSV export. You can still generate the report if either product is not yet decided.</span></div>
+        <label><span>Preferred SA DCT product</span><select id="preferredSaProduct"><option value="">Select SA product</option><option value="duramast500">Duramast DC 500</option><option value="orbeninDryCow">Orbenin Dry Cow</option><option value="otherSa">Other — check label manually</option></select></label>
+        <label id="preferredLaProductField"><span>Preferred LA DCT product</span><select id="preferredLaProduct"><option value="">Select LA product</option><option value="quadrant">Quadrant DC</option><option value="duramast600">Duramast DC 600</option><option value="cepravin">Cepravin Dry Cow</option><option value="otherLa">Other — check label manually</option></select><small class="la-mode-hint">Only used when the separate high / LA threshold is enabled.</small></label>
+      </div>
+      <div class="generate-actions"><button id="generateBtn" class="button primary generate-report-button" type="button"><span class="button-step-number">2</span><span>Generate report</span></button><button id="viewReportBtn" class="button ghost hidden" type="button">View report ↓</button><span id="generateStatus" class="generate-status"></span></div>
+    </section>
+
+    <section id="errorBox" class="error-box hidden" role="alert"></section>
+
+    <section id="report" class="report hidden">
+      <div class="report-header">
+        <div>
+          <div class="eyebrow">Mastitis & Dry Cow Consultation</div>
+          <h2 id="reportTitle">Consultation report</h2>
+          <p id="reportMeta"></p>
+        </div>
+        <div class="report-actions">
+          <button id="csvBtn" class="button report-export" type="button">Export recommendations CSV</button>
+          <button id="printBtn" class="button report-pdf" type="button">Print / Save PDF</button>
+          <button id="newFarmBtn" class="button report-new" type="button">New farm / Start new report</button>
+        </div>
+      </div>
+
+      <div id="consultFacts" class="facts-grid"></div>
+
+      <article class="report-card full-width coverage-card">
+        <div class="card-title-row">
+          <div><h3>Data coverage</h3><p>Shows what was available for this consultation. Missing data is not treated as a zero result.</p></div>
+          <span class="mini-note">Quality check</span>
+        </div>
+        <div id="dataQuality" class="coverage-grid"></div>
+      </article>
+
+      <div id="kpis" class="kpi-grid"></div>
+
+      <article class="report-card full-width summary-card">
+        <div class="card-title-row"><div><h3>Consultation summary</h3><p>Automatically generated factual summary from the uploaded data.</p></div></div>
+        <div id="executiveSummary" class="summary-list"></div>
+      </article>
+
+      <article class="report-card full-width mastitis-trend-card">
+        <div class="card-title-row">
+          <div><h3>Clinical mastitis — monthly &amp; seasonal trend</h3><p>Monthly case rates are shown for heifers, mature-age cows and the whole herd, with the spreadsheet trigger and cumulative season rate.</p></div>
+          <span class="mini-note">Season reference: 14%</span>
+        </div>
+        <div class="mastitis-chart-shell">
+          <div class="mastitis-chart-scroll">
+            <div id="mastitisChart" class="mastitis-chart" role="img" aria-label="Monthly clinical mastitis chart"></div>
+          </div>
+          <div class="mastitis-chart-legend" aria-label="Chart legend">
+            <span><i class="legend-swatch heifer"></i>Heifer %</span>
+            <span><i class="legend-swatch mature"></i>MA cows %</span>
+            <span><i class="legend-swatch monthly"></i>Monthly %</span>
+            <span><i class="legend-swatch breach"></i>Monthly % above trigger</span>
+            <span><i class="legend-line trigger"></i>Trigger</span>
+            <span><i class="legend-line season"></i>Season %</span>
+          </div>
+          <div id="mastitisChartTooltip" class="mastitis-chart-tooltip" aria-live="polite">Hover or tap a month to see the figures.</div>
+          <p class="mastitis-chart-note">Heifer % = heifer cases ÷ first calvers · MA cows % = MA cases ÷ (peak cows − first calvers) · Monthly % = all clinical cases ÷ peak cows.</p>
+        </div>
+        <h4 class="monthly-detail-title">Monthly detail</h4>
+        <div class="table-wrap no-max">
+          <table class="compact-table" id="monthlyTable">
+            <colgroup>
+              <col class="month-col" />
+              <col class="case-col" />
+              <col class="case-col" />
+              <col class="metric-col" />
+              <col class="metric-col" />
+              <col class="metric-col" />
+              <col class="metric-col" />
+              <col class="metric-col" />
+            </colgroup>
+            <thead><tr><th>Month</th><th><span class="th-main">Clinical cases</span><span class="th-sub">Included in trigger %</span></th><th><span class="th-main">NSAID tx only</span><span class="th-sub">Not included in trigger %</span></th><th>Heifer cases</th><th>MA cases</th><th>Monthly %</th><th>Trigger</th><th>Cumulative %</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </article>
+
+      <div class="report-grid post-mastitis-primary">
+        <article class="report-card">
+          <h3>Mastitis treatments used</h3>
+          <div id="drugSummary"></div>
+        </article>
+        <article class="report-card">
+          <h3>Quarter distribution</h3>
+          <div id="quarterSummary"></div>
+        </article>
+      </div>
+
+      <article class="report-card full-width previous-dct-card">
+        <div class="card-title-row">
+          <div>
+            <h3>Previous DCT / ITS treatment</h3>
+            <p>Previous dry-off treatment use and current-season mastitis outcomes for cows matched to the current herd.</p>
+          </div>
+          <span class="mini-note">Selective DCT review</span>
+        </div>
+        <div id="previousDctSummary"></div>
+      </article>
+
+      <article class="report-card full-width scc-verification-card">
+        <div class="card-title-row">
+          <div>
+            <h3>SCC data verification</h3>
+            <p>Shows exactly what SCC data was imported for each current-season herd test so the source data can be checked before relying on the DCT calculations.</p>
+          </div>
+          <span class="mini-note">Source-data check</span>
+        </div>
+        <div id="sccVerification"></div>
+      </article>
+
+      <div class="report-grid post-mastitis-secondary">
+        <article class="report-card">
+          <h3>Case timing from calving</h3>
+          <div id="caseTiming"></div>
+        </article>
+        <article class="report-card">
+          <h3>Individual cow case review</h3>
+          <div id="caseSummary"></div>
+        </article>
+        <article class="report-card">
+          <h3>SCC profile — latest herd test</h3>
+          <div id="sccSummary"></div>
+        </article>
+        <article class="report-card">
+          <h3>Dry-period SCC outcome</h3>
+          <div id="sccTransitions"></div>
+        </article>
+      </div>
+
+      <article class="report-card full-width mastaplex-card">
+        <h3>Mastaplex cultured growths</h3>
+        <p class="section-card-copy">Grouped into Gram-positive and Gram-negative organisms, with no-growth and mixed results kept separate.</p>
+        <div id="mastaplexSummary"></div>
+      </article>
+
+      <article class="report-card full-width mastaplex-card">
+        <h3>DairySmart mastitis results</h3>
+        <p class="section-card-copy">Season-filtered DairySmart sample results, grouped by pathogen status with contagious and no-growth results shown separately.</p>
+        <div id="dairySmartSummary"></div>
+      </article>
+
+      <article class="report-card full-width dct-card">
+        <div class="card-title-row"><div><h3>DCT consultation & order estimate</h3><p>Recommendations use pregnancy status, current-season SCC history and mastitis treatment history. Clinical/subclinical mastitis cows are included in the antibiotic-DCT combination order using the selected herd protocol.</p></div></div>
+        <div class="dct-layout">
+          <div id="dctSummary"></div>
+          <div id="dctOrder"></div>
+        </div>
+      </article>
+
+      <article id="cowRecommendationsSection" class="report-card full-width">
+        <div class="table-head">
+          <div><h3>Individual cow recommendations</h3><p id="cowCountText"></p></div>
+          <div class="table-head-actions"><button id="cowCsvBtn" class="button ghost" type="button" onclick="document.getElementById('csvBtn').click()">Export recommendations CSV</button></div>
+        </div>
+        <div class="recommendation-guide" aria-label="Individual cow recommendation guide">
+          <div>
+            <h4>Data completeness legend</h4>
+            <p><b>Pregnancy</b> = pregnancy diagnosis missing. <b>BCS</b> = body condition score missing. <b>Expected calving</b> = expected calving date missing for a cow that is not recorded as Empty. Empty cows do not require an expected calving date. <b>Partial SCC</b> = one or more expected current-season herd-test SCC results are missing or recorded as 0.</p>
+          </div>
+          <div>
+            <h4>How dry-off advice is calculated</h4>
+            <p><b>BCS + expected calving date:</b> uses the BCS-adjusted timing calculation. <b>Expected calving date only:</b> if BCS is missing, uses a 50-day dry period before the expected calving date. <b>No expected calving date:</b> dry-off timing is unavailable.</p>
+          </div>
+          <div>
+            <h4>How dry-period SCC status is calculated</h4>
+            <p><b>Pre-dry SCC → first comparison SCC</b> is the pair used to classify Cured, Retained infection, New infection or Remained low against the SCC low/high threshold. <b>Latest SCC is shown separately and is not used to assign this dry-period status</b>, so it may be much lower or higher than the first comparison SCC.</p>
+          </div>
+          <div>
+            <h4>When mastitis affects DCT advice</h4>
+            <p>If a cow has a recorded <b>clinical or subclinical mastitis case this season</b>, the DCT column shows a prominent mastitis-history flag and applies the herd’s selected antibiotic-DCT protocol: <b>LA DCT + sealant in two-cutoff mode</b>, or <b>SA DCT + sealant in single-cutoff mode</b>. This is separate from her dry-period SCC status.</p>
+          </div>
+        </div>
+        <div class="cow-tools">
+          <label class="cow-search-wrap" for="cowSearch">
+            <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l5 5"></path></svg></span>
+            <input id="cowSearch" class="search" placeholder="Search cow / advice / status…" aria-label="Search individual cow recommendations" />
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table id="cowTable">
+            <thead><tr><th>Tag</th><th>Latest SCC</th><th>Pre-dry SCC</th><th>First comparison SCC</th><th>Pregnancy</th><th>DCT advice</th><th>Dry-off advice</th><th>Dry-period SCC</th><th>Data completeness</th><th>Mastaplex</th><th>DairySmart</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </article>
+
+      <p class="report-footnote">Prototype decision-support output. Review source-data coverage, farm protocols and veterinarian judgement before acting on recommendations.</p>
+    </section>
+  </main>
+
+  <script src="mpi-acvm-products.js?v=0737"></script>
+  <script src="app.js?v=0737"></script>
+</body>
+</html>
