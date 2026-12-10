@@ -472,3 +472,14 @@
 .pdf-export-report .pdf-continuation-card .context-note{font-size:10px;line-height:1.35}
 
 /* v0.7.50-demo - smart PDF packing: continuation cards may share a page; paginator avoids splitting boxes where possible. */
+
+/* v0.7.51-demo — on-screen filters for pathogen treatment response */
+.response-heading-tools{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.response-filter-controls{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;justify-content:flex-end}
+.response-filter-controls label{display:grid;gap:4px;font-size:11px;font-weight:800;color:var(--muted)}
+.response-filter-controls select{min-width:150px;padding:8px 30px 8px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-weight:700}
+.response-filter-status{margin:-2px 0 10px;text-align:right;color:var(--muted);font-size:11px}
+.response-filter-hidden{display:none!important}
+.response-filter-empty{margin:12px 0 0}
+@media(max-width:760px){.response-heading-tools{align-items:stretch}.response-filter-controls{justify-content:stretch}.response-filter-controls label{flex:1 1 160px}.response-filter-controls select{width:100%;min-width:0}.response-filter-status{text-align:left}}
+@media print{.response-heading-tools,.response-filter-status{display:none!important}.response-filter-hidden{display:table-row!important}}

@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#5c4b3a" />
-  <title>MQR & DCT Consult — Draft 0.7.50 demo</title>
+  <title>MQR & DCT Consult — Draft 0.7.51 demo</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=0750" />
+  <link rel="stylesheet" href="styles.css?v=0751" />
 </head>
 <body>
   <header class="topbar">
@@ -15,7 +15,7 @@
       <h1>MQR & DCT Consult</h1>
       <p class="subtitle">Milk quality review, treatment analysis and dry cow consultation from farm data exports.</p>
     </div>
-    <span class="pill">Draft 0.7.50 demo</span>
+    <span class="pill">Draft 0.7.51 demo</span>
   </header>
 
   <main class="page-shell">
@@ -363,8 +363,15 @@
             <h3>Pathogen treatment response <span class="experimental-pill">Experimental</span></h3>
             <p>Links positive DairySmart samples to the MINDA mastitis Treatment Register using cow, quarter and treatment timing.</p>
           </div>
-          <span class="mini-note">Treatment-response proxy</span>
+          <div class="response-heading-tools no-print">
+            <span class="mini-note">Treatment-response proxy</span>
+            <div class="response-filter-controls" aria-label="Treatment response filters">
+              <label><span>Pathogen</span><select id="treatmentResponsePathogenFilter"><option value="all">All pathogens</option></select></label>
+              <label><span>Outcome</span><select id="treatmentResponseOutcomeFilter"><option value="all">All outcomes</option><option value="success">✓ Apparent success</option><option value="failure">✕ Non-response / escalation</option><option value="unknown">? Unable to assess</option></select></label>
+            </div>
+          </div>
         </div>
+        <div id="treatmentResponseFilterStatus" class="response-filter-status no-print"></div>
         <div id="treatmentResponseSummary"></div>
       </article>
 
@@ -418,6 +425,6 @@
   </main>
 
   <script src="mpi-acvm-products.js?v=0750"></script>
-  <script defer src="app.js?v=0750"></script>
+  <script defer src="app.js?v=0751"></script>
 </body>
 </html>

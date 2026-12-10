@@ -1,7 +1,7 @@
 'use strict';
 
 const state={herd:null,mastitis:null,dct:null,mastaplex:null,dairysmart:null,result:null};
-const ids=['farmName','vetName','seasonYear','herdTests','herdTestsGuard','peakCows','firstCalvers','sccTs','sccLa','useLaThreshold','laThresholdField','preferredLaProductField','dairyCompany','supplyNumber','ptptCode','heifersSealed','bmsccPrevious','bmsccCurrent','calvingStart','expectedDryOff','prescriptionStatus','herdFile','mastitisFile','dctFile','mastaplexFile','dairySmartFile','herdStatus','mastitisStatus','dctStatus','mastaplexStatus','dairySmartStatus','mappingPanel','generateBtn','viewReportBtn','generateStatus','demoBtn','errorBox','report','reportTitle','reportMeta','consultFacts','dataQuality','kpis','executiveSummary','mastitisChart','mastitisChartTooltip','monthlyTable','caseTiming','caseSummary','drugSummary','sccSummary','sccVerification','sccTransitions','quarterSummary','mastaplexReportCard','mastaplexSummary','dairySmartReportCard','dairySmartSummary','treatmentResponseCard','treatmentResponseSummary','previousDctSummary','dctSummary','dctOrder','setDctProductsBtn','preReportDctProducts','preReportProductStatus','preferredSaProduct','preferredLaProduct','cowTable','cowCountText','cowSearch','cowCsvBtn','csvBtn','printBtn','paperPrintBtn','newFarmBtn'];
+const ids=['farmName','vetName','seasonYear','herdTests','herdTestsGuard','peakCows','firstCalvers','sccTs','sccLa','useLaThreshold','laThresholdField','preferredLaProductField','dairyCompany','supplyNumber','ptptCode','heifersSealed','bmsccPrevious','bmsccCurrent','calvingStart','expectedDryOff','prescriptionStatus','herdFile','mastitisFile','dctFile','mastaplexFile','dairySmartFile','herdStatus','mastitisStatus','dctStatus','mastaplexStatus','dairySmartStatus','mappingPanel','generateBtn','viewReportBtn','generateStatus','demoBtn','errorBox','report','reportTitle','reportMeta','consultFacts','dataQuality','kpis','executiveSummary','mastitisChart','mastitisChartTooltip','monthlyTable','caseTiming','caseSummary','drugSummary','sccSummary','sccVerification','sccTransitions','quarterSummary','mastaplexReportCard','mastaplexSummary','dairySmartReportCard','dairySmartSummary','treatmentResponseCard','treatmentResponseSummary','treatmentResponsePathogenFilter','treatmentResponseOutcomeFilter','treatmentResponseFilterStatus','previousDctSummary','dctSummary','dctOrder','setDctProductsBtn','preReportDctProducts','preReportProductStatus','preferredSaProduct','preferredLaProduct','cowTable','cowCountText','cowSearch','cowCsvBtn','csvBtn','printBtn','paperPrintBtn','newFarmBtn'];
 const els=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
 els.seasonYear.value=new Date().getFullYear()-1;
 function defaultCalvingStartFromSeason(){
@@ -748,6 +748,45 @@ function renderMonthly(rows){
   els.monthlyTable.querySelector('tbody').innerHTML=rows.map(x=>{const monthly=x.overTrigger?`<span class="trigger-breach-value"><strong>${pct(x.rate,1)}</strong><small>Above trigger</small></span>`:pct(x.rate,1);return`<tr class="${x.overTrigger?'trigger-row':''}"><td>${x.name}${x.overTrigger?' <span class="table-alert-dot" title="Above SMARTSAMM trigger">!</span>':''}</td><td>${fmt(x.cases)}</td><td>${fmt(x.nsaid)}</td><td>${fmt(x.heifer)}</td><td>${fmt(x.mature)}</td><td>${monthly}</td><td>${pct(x.trigger,1)}</td><td>${pct(x.seasonPct,1)}</td></tr>`}).join('')+`<tr class="total-row"><td>Total</td><td>${fmt(rows.reduce((a,x)=>a+x.cases,0))}</td><td>${fmt(rows.reduce((a,x)=>a+x.nsaid,0))}</td><td>${fmt(rows.reduce((a,x)=>a+x.heifer,0))}</td><td>${fmt(rows.reduce((a,x)=>a+x.mature,0))}</td><td>${pct(rows.reduce((a,x)=>a+x.cases,0),state.result?.peak)}</td><td>14.0%</td><td>${pct(rows.length?rows[rows.length-1].seasonPct:null,1)}</td></tr>`;
   renderMastitisChart(rows);
 }
+function treatmentResponseFilterKey(v){return clean(v).toLowerCase()}
+function applyTreatmentResponseFilters(){
+  const card=els.treatmentResponseCard;if(!card)return;
+  const pathogen=els.treatmentResponsePathogenFilter?.value||'all',outcome=els.treatmentResponseOutcomeFilter?.value||'all';
+  let visible=0,total=0;
+  card.querySelectorAll('.response-pathogen-row').forEach(row=>{
+    const show=pathogen==='all'||row.dataset.pathogen===pathogen;
+    row.classList.toggle('response-filter-hidden',!show);
+  });
+  card.querySelectorAll('.response-case-row').forEach(row=>{
+    total++;
+    const pathOk=pathogen==='all'||row.dataset.pathogen===pathogen;
+    const outOk=outcome==='all'||row.dataset.outcome===outcome;
+    const show=pathOk&&outOk;
+    row.classList.toggle('response-filter-hidden',!show);
+    if(show)visible++;
+  });
+  const details=card.querySelector('.response-detail');
+  let empty=details?.querySelector('.response-filter-empty');
+  if(details){
+    if(!empty){empty=document.createElement('p');empty.className='response-filter-empty na-copy hidden';empty.textContent='No matched cultured cases meet the selected filters.';details.appendChild(empty)}
+    empty.classList.toggle('hidden',visible>0);
+  }
+  if(els.treatmentResponseFilterStatus){
+    const pathLabel=pathogen==='all'?'All pathogens':els.treatmentResponsePathogenFilter?.selectedOptions?.[0]?.textContent||pathogen;
+    const outLabel=outcome==='all'?'all outcomes':els.treatmentResponseOutcomeFilter?.selectedOptions?.[0]?.textContent||outcome;
+    els.treatmentResponseFilterStatus.textContent=`Showing ${visible} of ${total} matched cultured cases · ${pathLabel} · ${outLabel}`;
+  }
+}
+function configureTreatmentResponseFilters(tr){
+  if(!els.treatmentResponsePathogenFilter||!els.treatmentResponseOutcomeFilter)return;
+  const paths=[...new Set((tr?.results||[]).map(x=>x.pathogen).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  els.treatmentResponsePathogenFilter.innerHTML='<option value="all">All pathogens</option>'+paths.map(p=>`<option value="${safe(treatmentResponseFilterKey(p))}">${safe(p)}</option>`).join('');
+  els.treatmentResponsePathogenFilter.value='all';
+  els.treatmentResponseOutcomeFilter.value='all';
+  els.treatmentResponsePathogenFilter.onchange=applyTreatmentResponseFilters;
+  els.treatmentResponseOutcomeFilter.onchange=applyTreatmentResponseFilters;
+}
+
 function renderResult(r){
   state.result=r;els.report.classList.remove('hidden');els.errorBox.classList.add('hidden');const farm=clean(els.farmName.value)||'Unnamed farm',vet=clean(els.vetName.value)||'Veterinarian not entered';els.reportTitle.textContent=farm;els.reportMeta.textContent=`${vet} · Season ${els.seasonYear.value}/${String(+els.seasonYear.value+1).slice(-2)} · Generated ${new Date().toLocaleDateString('en-NZ')}`;
   const herdMap=state.herd?.map||{},herdDates=herdMap.sccDates||[],herdTests=r.herdTests??+els.herdTests.value;
@@ -857,9 +896,10 @@ function renderResult(r){
     else if(!tr.positiveSamples){els.treatmentResponseSummary.innerHTML='<p class="na-copy">No positive DairySmart pathogen results were available to assess.</p>'}
     else{
       const cards=`<div class="response-kpi-grid"><div class="response-kpi success"><span class="response-symbol">✓</span><div><strong>${fmt(tr.success)}</strong><span>Apparent success</span></div></div><div class="response-kpi failure"><span class="response-symbol">✕</span><div><strong>${fmt(tr.failure)}</strong><span>Apparent non-response / escalation</span></div></div><div class="response-kpi unknown"><span class="response-symbol">?</span><div><strong>${fmt(tr.unknown)}</strong><span>Unable to assess</span></div></div><div class="response-kpi rate"><span class="response-symbol">%</span><div><strong>${tr.successRate==null?'N/A':Math.round(tr.successRate*100)+'%'}</strong><span>Apparent success among assessable cases</span></div></div></div>`;
-      const pathogenRows=tr.byPathogen.map(x=>`<tr><td class="response-pathogen-name">${safe(x.pathogen)}</td><td>${fmt(x.total)}</td><td class="response-success-cell response-tint-success"><span class="response-mini-badge success">✓</span>${fmt(x.success)}</td><td class="response-failure-cell response-tint-failure"><span class="response-mini-badge failure">✕</span>${fmt(x.failure)}</td><td class="response-unknown-cell response-tint-unknown"><span class="response-mini-badge unknown">?</span>${fmt(x.unknown)}</td><td>${safe([...x.treatments].join(', ')||'—')}</td></tr>`).join('');
-      const detailRows=tr.results.slice().sort((a,b)=>b.sampleDate-a.sampleDate).map(x=>{const outcomeClass=x.outcome==='success'?'success':x.outcome==='failure'?'failure':'unknown',symbol=x.outcome==='success'?'✓':x.outcome==='failure'?'✕':'?';return `<tr class="response-case-row ${outcomeClass}"><td class="response-outcome-cell"><span class="response-outcome-badge ${outcomeClass}">${symbol}</span></td><td>${safe(isoDate(x.sampleDate))}</td><td>${safe(x.cow)}</td><td>${safe(x.quarter)}</td><td>${safe(x.pathogen)}</td><td>${safe(x.treatment)}</td><td>${safe(x.returnToVat?isoDate(x.returnToVat):'—')}</td><td>${safe(x.reason)}</td><td>${safe(x.matchQuality)}</td></tr>`}).join('');
+      const pathogenRows=tr.byPathogen.map(x=>`<tr class="response-pathogen-row" data-pathogen="${safe(treatmentResponseFilterKey(x.pathogen))}"><td class="response-pathogen-name">${safe(x.pathogen)}</td><td>${fmt(x.total)}</td><td class="response-success-cell response-tint-success"><span class="response-mini-badge success">✓</span>${fmt(x.success)}</td><td class="response-failure-cell response-tint-failure"><span class="response-mini-badge failure">✕</span>${fmt(x.failure)}</td><td class="response-unknown-cell response-tint-unknown"><span class="response-mini-badge unknown">?</span>${fmt(x.unknown)}</td><td>${safe([...x.treatments].join(', ')||'—')}</td></tr>`).join('');
+      const detailRows=tr.results.slice().sort((a,b)=>b.sampleDate-a.sampleDate).map(x=>{const outcomeClass=x.outcome==='success'?'success':x.outcome==='failure'?'failure':'unknown',symbol=x.outcome==='success'?'✓':x.outcome==='failure'?'✕':'?';return `<tr class="response-case-row ${outcomeClass}" data-pathogen="${safe(treatmentResponseFilterKey(x.pathogen))}" data-outcome="${outcomeClass}"><td class="response-outcome-cell"><span class="response-outcome-badge ${outcomeClass}">${symbol}</span></td><td>${safe(isoDate(x.sampleDate))}</td><td>${safe(x.cow)}</td><td>${safe(x.quarter)}</td><td>${safe(x.pathogen)}</td><td>${safe(x.treatment)}</td><td>${safe(x.returnToVat?isoDate(x.returnToVat):'—')}</td><td>${safe(x.reason)}</td><td>${safe(x.matchQuality)}</td></tr>`}).join('');
       els.treatmentResponseSummary.innerHTML=`${cards}<div class="table-wrap no-max response-pathogen-table"><table class="compact-table"><thead><tr><th>Pathogen</th><th>Positive samples</th><th>✓ Success</th><th>✕ Non-response</th><th>? Unable</th><th>Treatments matched</th></tr></thead><tbody>${pathogenRows}</tbody></table></div><details class="response-detail no-print"><summary>View matched cultured cases and treatment response</summary><div class="table-wrap no-max"><table class="compact-table"><thead><tr><th>Outcome</th><th>Sample date</th><th>Cow</th><th>Quarter</th><th>Pathogen</th><th>Treatment</th><th>Return to Vat</th><th>Reason</th><th>Match</th></tr></thead><tbody>${detailRows}</tbody></table></div></details><p class="context-note"><strong>Experimental operational measure:</strong> ✓ means Return to Vat was recorded with no treatment extension (&gt;3 doses), antibiotic change, or same-quarter retreatment within 30 days. ✕ flags extension, treatment change, same-quarter retreatment, or the same pathogen being re-isolated after Return to Vat. ? means the case could not be assessed confidently. Treatment matching uses cow + quarter where available, with treatment start from 2 days before to 7 days after the DairySmart sample. This is a treatment-response proxy, not proof of bacteriological cure.</p>`;
+      configureTreatmentResponseFilters(tr);applyTreatmentResponseFilters();
     }
   }
 
@@ -1077,9 +1117,10 @@ function buildPdfExportClone(){
   clone.id='pdfExportReport';
   clone.classList.remove('hidden');
   clone.classList.add('pdf-export-report');
-  for(const selector of ['.report-actions','#cowRecommendationsSection','.scc-source-details','.mastitis-chart-tooltip']){
+  for(const selector of ['.report-actions','#cowRecommendationsSection','.scc-source-details','.mastitis-chart-tooltip','.response-heading-tools','.response-filter-status','.response-filter-empty']){
     clone.querySelectorAll(selector).forEach(el=>el.remove());
   }
+  clone.querySelectorAll('.response-filter-hidden').forEach(el=>el.classList.remove('response-filter-hidden'));
   // Long data tables are split into separate PDF-only continuation cards so a
   // page break never leaves a detached strip of rows without its heading/header.
   splitDairySmartForPdf(clone);
