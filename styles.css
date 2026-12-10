@@ -425,7 +425,20 @@
 .response-kpi.failure{background:#fbf1ef;border-color:#e4c8c1}.response-kpi.failure .response-symbol{background:#f1d9d4;color:#8a4338}
 .response-kpi.unknown{background:#fbf7ed;border-color:#e4d6b9}.response-kpi.unknown .response-symbol{background:#efe3c8;color:#765d2e}
 .response-kpi.rate{background:#f4f1ed}
-.response-success-cell{color:#3e6c38;font-weight:800}.response-failure-cell{color:#8b4338;font-weight:800}
+.response-success-cell{color:#3e6c38;font-weight:800}.response-failure-cell{color:#8b4338;font-weight:800}.response-unknown-cell{color:#765d2e;font-weight:800}
+.response-tint-success{background:#f3f8f1!important}.response-tint-failure{background:#fbf1ef!important}.response-tint-unknown{background:#fbf7ed!important}
+.response-mini-badge,.response-outcome-badge{display:inline-grid;place-items:center;border-radius:999px;font-weight:950;line-height:1}
+.response-mini-badge{width:20px;height:20px;margin-right:6px;font-size:12px;vertical-align:middle}
+.response-outcome-badge{width:26px;height:26px;font-size:14px;margin:auto}
+.response-mini-badge.success,.response-outcome-badge.success{background:#dfeeda;color:#42653d;border:1px solid #c7ddc0}
+.response-mini-badge.failure,.response-outcome-badge.failure{background:#f1d9d4;color:#8a4338;border:1px solid #e4c8c1}
+.response-mini-badge.unknown,.response-outcome-badge.unknown{background:#efe3c8;color:#765d2e;border:1px solid #e4d6b9}
+.response-case-row.success td{background:#f8fbf7}.response-case-row.failure td{background:#fdf6f4}.response-case-row.unknown td{background:#fdfaf2}
+.response-case-row.success td:first-child{box-shadow:inset 4px 0 0 #6f9865}.response-case-row.failure td:first-child{box-shadow:inset 4px 0 0 #b85b4c}.response-case-row.unknown td:first-child{box-shadow:inset 4px 0 0 #b48a45}
+.response-case-row.success:hover td{background:#f1f7ef}.response-case-row.failure:hover td{background:#faeeeb}.response-case-row.unknown:hover td{background:#faf5e8}
+.response-pathogen-name{font-weight:800;color:var(--brown)}
+.response-pathogen-table thead th:nth-child(3){background:#496a42}.response-pathogen-table thead th:nth-child(4){background:#8a4338}.response-pathogen-table thead th:nth-child(5){background:#80652f}
+.response-pathogen-table tbody tr:hover .response-tint-success{background:#eaf4e7!important}.response-pathogen-table tbody tr:hover .response-tint-failure{background:#f8e8e4!important}.response-pathogen-table tbody tr:hover .response-tint-unknown{background:#f7efd9!important}
 .response-detail{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.response-detail summary{cursor:pointer;font-weight:800;color:var(--brown)}
 .response-pathogen-table .compact-table th:nth-child(1){min-width:140px}.response-pathogen-table .compact-table th:last-child{min-width:170px}
 @media(max-width:900px){.response-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -443,3 +456,17 @@
 .pdf-export-report .pdf-continuation-table thead{display:table-header-group}
 .pdf-export-report .pdf-audit-heading{margin:14px 0 8px;padding-top:10px;border-top:1px solid #e7e0d9;color:var(--brown);font-weight:850;font-size:14px}
 .pdf-export-report .dairy-smart-pdf-continuation .context-note,.pdf-export-report .treatment-response-pdf-continuation .context-note{margin:11px 2px 0}
+
+/* v0.7.48-demo — consistent treatment-response outcome colours */
+@media print{
+  .response-case-row.success td,.response-case-row.failure td,.response-case-row.unknown td,.response-tint-success,.response-tint-failure,.response-tint-unknown,.response-pathogen-table thead th:nth-child(3),.response-pathogen-table thead th:nth-child(4),.response-pathogen-table thead th:nth-child(5){-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.pdf-export-report .response-case-row.success td,.pdf-export-report .response-case-row.failure td,.pdf-export-report .response-case-row.unknown td,.pdf-export-report .response-tint-success,.pdf-export-report .response-tint-failure,.pdf-export-report .response-tint-unknown,.pdf-export-report .response-pathogen-table thead th:nth-child(3),.pdf-export-report .response-pathogen-table thead th:nth-child(4),.pdf-export-report .response-pathogen-table thead th:nth-child(5){-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* v0.7.49-demo - balanced PDF continuation pages */
+.pdf-export-report .pdf-continuation-card{padding:20px 22px;margin-top:16px}
+.pdf-export-report .pdf-continuation-table th{font-size:10px;line-height:1.15;padding:8px 7px}
+.pdf-export-report .pdf-continuation-table td{font-size:10px;line-height:1.25;padding:7px 7px;vertical-align:top}
+.pdf-export-report .dairy-smart-pdf-continuation .pdf-continuation-title-row,
+.pdf-export-report .treatment-response-pdf-continuation .pdf-continuation-title-row{margin-bottom:10px;padding-bottom:8px}
+.pdf-export-report .pdf-continuation-card .context-note{font-size:10px;line-height:1.35}

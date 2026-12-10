@@ -857,8 +857,8 @@ function renderResult(r){
     else if(!tr.positiveSamples){els.treatmentResponseSummary.innerHTML='<p class="na-copy">No positive DairySmart pathogen results were available to assess.</p>'}
     else{
       const cards=`<div class="response-kpi-grid"><div class="response-kpi success"><span class="response-symbol">✓</span><div><strong>${fmt(tr.success)}</strong><span>Apparent success</span></div></div><div class="response-kpi failure"><span class="response-symbol">✕</span><div><strong>${fmt(tr.failure)}</strong><span>Apparent non-response / escalation</span></div></div><div class="response-kpi unknown"><span class="response-symbol">?</span><div><strong>${fmt(tr.unknown)}</strong><span>Unable to assess</span></div></div><div class="response-kpi rate"><span class="response-symbol">%</span><div><strong>${tr.successRate==null?'N/A':Math.round(tr.successRate*100)+'%'}</strong><span>Apparent success among assessable cases</span></div></div></div>`;
-      const pathogenRows=tr.byPathogen.map(x=>`<tr><td>${safe(x.pathogen)}</td><td>${fmt(x.total)}</td><td class="response-success-cell">✓ ${fmt(x.success)}</td><td class="response-failure-cell">✕ ${fmt(x.failure)}</td><td>? ${fmt(x.unknown)}</td><td>${safe([...x.treatments].join(', ')||'—')}</td></tr>`).join('');
-      const detailRows=tr.results.slice().sort((a,b)=>b.sampleDate-a.sampleDate).map(x=>`<tr><td>${x.outcome==='success'?'✓':x.outcome==='failure'?'✕':'?'}</td><td>${safe(isoDate(x.sampleDate))}</td><td>${safe(x.cow)}</td><td>${safe(x.quarter)}</td><td>${safe(x.pathogen)}</td><td>${safe(x.treatment)}</td><td>${safe(x.returnToVat?isoDate(x.returnToVat):'—')}</td><td>${safe(x.reason)}</td><td>${safe(x.matchQuality)}</td></tr>`).join('');
+      const pathogenRows=tr.byPathogen.map(x=>`<tr><td class="response-pathogen-name">${safe(x.pathogen)}</td><td>${fmt(x.total)}</td><td class="response-success-cell response-tint-success"><span class="response-mini-badge success">✓</span>${fmt(x.success)}</td><td class="response-failure-cell response-tint-failure"><span class="response-mini-badge failure">✕</span>${fmt(x.failure)}</td><td class="response-unknown-cell response-tint-unknown"><span class="response-mini-badge unknown">?</span>${fmt(x.unknown)}</td><td>${safe([...x.treatments].join(', ')||'—')}</td></tr>`).join('');
+      const detailRows=tr.results.slice().sort((a,b)=>b.sampleDate-a.sampleDate).map(x=>{const outcomeClass=x.outcome==='success'?'success':x.outcome==='failure'?'failure':'unknown',symbol=x.outcome==='success'?'✓':x.outcome==='failure'?'✕':'?';return `<tr class="response-case-row ${outcomeClass}"><td class="response-outcome-cell"><span class="response-outcome-badge ${outcomeClass}">${symbol}</span></td><td>${safe(isoDate(x.sampleDate))}</td><td>${safe(x.cow)}</td><td>${safe(x.quarter)}</td><td>${safe(x.pathogen)}</td><td>${safe(x.treatment)}</td><td>${safe(x.returnToVat?isoDate(x.returnToVat):'—')}</td><td>${safe(x.reason)}</td><td>${safe(x.matchQuality)}</td></tr>`}).join('');
       els.treatmentResponseSummary.innerHTML=`${cards}<div class="table-wrap no-max response-pathogen-table"><table class="compact-table"><thead><tr><th>Pathogen</th><th>Positive samples</th><th>✓ Success</th><th>✕ Non-response</th><th>? Unable</th><th>Treatments matched</th></tr></thead><tbody>${pathogenRows}</tbody></table></div><details class="response-detail no-print"><summary>View matched cultured cases and treatment response</summary><div class="table-wrap no-max"><table class="compact-table"><thead><tr><th>Outcome</th><th>Sample date</th><th>Cow</th><th>Quarter</th><th>Pathogen</th><th>Treatment</th><th>Return to Vat</th><th>Reason</th><th>Match</th></tr></thead><tbody>${detailRows}</tbody></table></div></details><p class="context-note"><strong>Experimental operational measure:</strong> ✓ means Return to Vat was recorded with no treatment extension (&gt;3 doses), antibiotic change, or same-quarter retreatment within 30 days. ✕ flags extension, treatment change, same-quarter retreatment, or the same pathogen being re-isolated after Return to Vat. ? means the case could not be assessed confidently. Treatment matching uses cow + quarter where available, with treatment start from 2 days before to 7 days after the DairySmart sample. This is a treatment-response proxy, not proof of bacteriological cure.</p>`;
     }
   }
@@ -983,6 +983,19 @@ function clonePdfTableWithRows(sourceTable,rows){
   table.appendChild(body);
   return table;
 }
+function balancedPdfChunks(rows,maxRows=16){
+  if(!rows.length)return[];
+  const chunkCount=Math.max(1,Math.ceil(rows.length/maxRows));
+  const base=Math.floor(rows.length/chunkCount);
+  const extra=rows.length%chunkCount;
+  const chunks=[];let start=0;
+  for(let i=0;i<chunkCount;i++){
+    const size=base+(i<extra?1:0);
+    chunks.push(rows.slice(start,start+size));
+    start+=size;
+  }
+  return chunks;
+}
 function pdfContinuationHeading(title,label='Continued'){
   const row=document.createElement('div');
   row.className='card-title-row pdf-continuation-title-row';
@@ -1002,29 +1015,29 @@ function splitDairySmartForPdf(clone){
   const body=table?.querySelector('tbody');
   if(!wrap||!table||!body)return;
   const rows=[...body.rows];
-  if(rows.length<=18)return;
+  if(rows.length<=12)return;
 
   const context=card.querySelector('.context-note');
-  const firstRows=rows.slice(0,12);
-  const remaining=rows.slice(12);
-  body.replaceChildren(...firstRows.map(r=>r.cloneNode(true)));
+  // Keep the main DairySmart card as a clean summary in the PDF. All detailed
+  // sample rows move into balanced continuation cards so the paginator never
+  // has to split the summary card halfway through its raw-data table.
+  wrap.remove();
   context?.remove();
 
   let anchor=card;
-  const chunkSize=20;
-  for(let i=0;i<remaining.length;i+=chunkSize){
-    const chunk=remaining.slice(i,i+chunkSize);
+  const chunks=balancedPdfChunks(rows,16);
+  chunks.forEach((chunk,index)=>{
     const continuation=document.createElement('article');
-    continuation.className='report-card full-width pdf-continuation-card dairy-smart-pdf-continuation';
+    continuation.className='report-card full-width pdf-continuation-card pdf-page-break-before dairy-smart-pdf-continuation';
     continuation.appendChild(pdfContinuationHeading('DairySmart mastitis results'));
     const chunkWrap=document.createElement('div');
     chunkWrap.className='table-wrap no-max pdf-continuation-table';
     chunkWrap.appendChild(clonePdfTableWithRows(table,chunk));
     continuation.appendChild(chunkWrap);
-    if(i+chunkSize>=remaining.length&&context)continuation.appendChild(context.cloneNode(true));
+    if(index===chunks.length-1&&context)continuation.appendChild(context.cloneNode(true));
     anchor.after(continuation);
     anchor=continuation;
-  }
+  });
 }
 function splitTreatmentResponseForPdf(clone){
   const card=clone.querySelector('#treatmentResponseCard');
@@ -1037,32 +1050,27 @@ function splitTreatmentResponseForPdf(clone){
   if(!rows.length){details.remove();return;}
 
   const note=card.querySelector('.context-note');
-  const auditTitle=document.createElement('div');
-  auditTitle.className='pdf-audit-heading';
-  auditTitle.textContent='Matched cultured cases and treatment response';
-  const auditWrap=document.createElement('div');
-  auditWrap.className='table-wrap no-max pdf-continuation-table';
-  const firstCount=Math.min(10,rows.length);
-  auditWrap.appendChild(clonePdfTableWithRows(table,rows.slice(0,firstCount)));
-  details.replaceWith(auditTitle,auditWrap);
+  // Keep only the response KPIs + pathogen summary in the main card. The audit
+  // trail becomes balanced continuation cards, each starting on a fresh PDF
+  // page. This avoids a large card being sliced mid-table and avoids tiny final
+  // continuation boxes caused by fixed row counts.
+  details.remove();
   note?.remove();
 
   let anchor=card;
-  const remaining=rows.slice(firstCount),chunkSize=14;
-  for(let i=0;i<remaining.length;i+=chunkSize){
-    const chunk=remaining.slice(i,i+chunkSize);
+  const chunks=balancedPdfChunks(rows,16);
+  chunks.forEach((chunk,index)=>{
     const continuation=document.createElement('article');
-    continuation.className='report-card full-width pdf-continuation-card treatment-response-pdf-continuation';
+    continuation.className='report-card full-width pdf-continuation-card pdf-page-break-before treatment-response-pdf-continuation';
     continuation.appendChild(pdfContinuationHeading('Pathogen treatment response - matched cases'));
     const chunkWrap=document.createElement('div');
     chunkWrap.className='table-wrap no-max pdf-continuation-table';
     chunkWrap.appendChild(clonePdfTableWithRows(table,chunk));
     continuation.appendChild(chunkWrap);
-    if(i+chunkSize>=remaining.length&&note)continuation.appendChild(note.cloneNode(true));
+    if(index===chunks.length-1&&note)continuation.appendChild(note.cloneNode(true));
     anchor.after(continuation);
     anchor=continuation;
-  }
-  if(!remaining.length&&note)card.appendChild(note.cloneNode(true));
+  });
 }
 function buildPdfExportClone(){
   const clone=els.report.cloneNode(true);
@@ -1096,12 +1104,13 @@ function pdfPageSlices(clone,canvas,usableWidthMm=194,usableHeightMm=277){
     .flatMap(el=>{
       const r=el.getBoundingClientRect();
       const points=[Math.round((r.bottom-cloneRect.top)*yScale)];
-      // For PDF-only continuation cards, the top edge is also a safe break.
-      // This lets the paginator move an entire continuation box to the next
-      // page rather than cutting through it when the previous page is nearly full.
       if(el.classList.contains('pdf-continuation-card'))points.push(Math.round((r.top-cloneRect.top)*yScale));
       return points;
     })
+    .filter(y=>y>0&&y<canvas.height)
+    .sort((a,b)=>a-b);
+  const forcedBreaks=[...clone.querySelectorAll('.pdf-page-break-before')]
+    .map(el=>Math.round((el.getBoundingClientRect().top-cloneRect.top)*yScale))
     .filter(y=>y>0&&y<canvas.height)
     .sort((a,b)=>a-b);
   const slices=[];
@@ -1111,8 +1120,12 @@ function pdfPageSlices(clone,canvas,usableWidthMm=194,usableHeightMm=277){
     if(remaining<=maxSlicePx){slices.push([y,remaining]);break;}
     const target=y+maxSlicePx;
     const minBreak=y+maxSlicePx*0.68;
+    // Continuation boxes are designed as page-sized units. If one begins before
+    // the natural page end, start a new page there instead of placing half of
+    // the next box in the remaining space.
+    const forced=forcedBreaks.find(v=>v>y+80&&v<=target-6);
     const safe=candidates.filter(v=>v>minBreak&&v<=target-6);
-    let cut=safe.length?safe[safe.length-1]:Math.round(target);
+    let cut=forced ?? (safe.length?safe[safe.length-1]:Math.round(target));
     if(cut<=y+20)cut=Math.round(target);
     slices.push([y,cut-y]);
     y=cut;

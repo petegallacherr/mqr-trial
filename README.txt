@@ -1,13 +1,13 @@
-MQR & DCT Consult — Draft 0.7.47 demo
+MQR & DCT Consult — Draft 0.7.49 demo
 
-Change in 0.7.47 demo:
+Change in 0.7.49 demo:
 - PDF-only long-table continuation layout added for DairySmart sample detail and experimental pathogen treatment-response audit.
 - Long tables are split into clean continuation report cards with repeated section headings and repeated table column headers.
 - DairySmart first PDF card retains the result overview; later rows move into 'continued' cards.
 - Treatment-response first PDF card retains KPI/pathogen summary; audit rows continue in separate boxed cards.
 - Experimental explanatory note is kept with the final continuation card.
 - No mastitis, SCC, DCT, DairySmart matching or treatment-response calculation changes.
-- Service-worker/cache assets bumped to v0747.
+- Service-worker/cache assets bumped to v0749.
 
 Change in 0.7.46 demo:
 - Mastaplex report card is hidden when no Mastaplex file is supplied.
