@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#5c4b3a" />
-  <title>MQR & DCT Consult — Draft 0.7.45 demo</title>
+  <title>MQR & DCT Consult — Draft 0.7.46 demo</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=0745" />
+  <link rel="stylesheet" href="styles.css?v=0746" />
 </head>
 <body>
   <header class="topbar">
@@ -15,7 +15,7 @@
       <h1>MQR & DCT Consult</h1>
       <p class="subtitle">Milk quality review, treatment analysis and dry cow consultation from farm data exports.</p>
     </div>
-    <span class="pill">Draft 0.7.45 demo</span>
+    <span class="pill">Draft 0.7.46 demo</span>
   </header>
 
   <main class="page-shell">
@@ -345,19 +345,19 @@
         </article>
       </div>
 
-      <article class="report-card full-width mastaplex-card">
+      <article id="mastaplexReportCard" class="report-card full-width mastaplex-card">
         <h3>Mastaplex cultured growths</h3>
         <p class="section-card-copy">Grouped into Gram-positive and Gram-negative organisms, with no-growth and mixed results kept separate.</p>
         <div id="mastaplexSummary"></div>
       </article>
 
-      <article class="report-card full-width mastaplex-card">
+      <article id="dairySmartReportCard" class="report-card full-width mastaplex-card">
         <h3>DairySmart mastitis results</h3>
         <p class="section-card-copy">Season-filtered DairySmart sample results, grouped by pathogen status with contagious and no-growth results shown separately.</p>
         <div id="dairySmartSummary"></div>
       </article>
 
-      <article class="report-card full-width treatment-response-card">
+      <article id="treatmentResponseCard" class="report-card full-width treatment-response-card">
         <div class="card-title-row">
           <div>
             <h3>Pathogen treatment response <span class="experimental-pill">Experimental</span></h3>
@@ -417,7 +417,7 @@
     </section>
   </main>
 
-  <script src="mpi-acvm-products.js?v=0745"></script>
-  <script defer src="app.js?v=0745"></script>
+  <script src="mpi-acvm-products.js?v=0746"></script>
+  <script defer src="app.js?v=0746"></script>
 </body>
 </html>

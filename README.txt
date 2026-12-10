@@ -1,4 +1,11 @@
-MQR & DCT Consult — Draft 0.7.45 demo
+MQR & DCT Consult — Draft 0.7.46 demo
+
+Change in 0.7.46 demo:
+- Mastaplex report card is hidden when no Mastaplex file is supplied.
+- DairySmart report card is hidden when no DairySmart file is supplied.
+- Experimental pathogen treatment-response card is hidden when no DairySmart file is supplied.
+- Data coverage still records whether these optional sources were supplied.
+
 
 Version 0.7.37
 
