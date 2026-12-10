@@ -1,4 +1,4 @@
-MQR & DCT Consult — Draft 0.7.37
+MQR & DCT Consult — Draft 0.7.45 demo
 
 Version 0.7.37
 
@@ -109,3 +109,48 @@ Draft 0.7.31 additions
 - MPI provides registration/trade name/ingredients; NZVA ingredient rules assign the traffic-light category.
 - Unknown/ambiguous ingredient classifications remain Unclassified.
 - No live internet/MPI request is required during report generation.
+
+
+v0.7.38 UI polish:
+- Consult details regrouped into core farm details plus a dedicated SCC/DCT threshold panel.
+- LA threshold toggle now sits beside the SCC threshold fields it controls.
+- Generate consultation redesigned as a compact two-step workflow with DCT product summary and a clear primary Generate report action.
+- Product panel uses Set/Edit/Close labels instead of a large competing Hide button.
+- Browser-render testing completed at desktop, tablet and phone widths before release.
+
+
+v0.7.40 UI refinement:
+- Removed the helper sentence beneath Preferred LA DCT product.
+- Preferred LA DCT product is only shown/selectable when Use separate high / LA threshold is enabled in Consult details.
+- Product panel reflows to a two-column layout when LA DCT is not in use.
+
+v0.7.40 PDF export fix
+- Replaced the ambiguous Print / Save PDF action with a direct Download PDF button.
+- Added a separate Print button for browser/system printing.
+- Direct PDF export excludes the individual-cow recommendations, matching the intended farmer report.
+- PDF generation loads client-side only when requested; if unavailable, Print remains as a fallback.
+
+
+v0.7.45 demo no-herd-test support:
+- Current-season herd tests can be set to 0.
+- Dated MINDA SCC files with no tests in the selected June–May season are accepted.
+- No current-season SCC is never replaced by an older comparison SCC.
+- SCC verification/profile/dry-period outcomes show unavailable when no tests were completed.
+- Cow DCT advice becomes 'No current H/T — review' unless a mastitis-history override applies.
+- CSV and cow table leave Latest SCC blank in zero-test mode.
+
+
+v0.7.45 demo PDF export correction:
+- Reverted the 0.7.42 A4 pre-shrink/reflow approach.
+- Captures the report at its normal 1120px desktop width first.
+- Scales the finished canvas to A4 width, preventing left/right clipping caused by reflow.
+- Uses major report-section boundaries as preferred page breaks.
+- Website/report calculations unchanged.
+
+
+Experimental v0.7.45 demo:
+- Adds Pathogen treatment response by linking positive DairySmart results to current-season MINDA mastitis treatment episodes.
+- Apparent success: Return to Vat recorded, no >3-dose extension, no antibiotic change, no same-quarter retreatment within 30 days.
+- Apparent non-response/escalation: extended treatment, antibiotic change, same-quarter retreatment, or same pathogen re-isolated after Return to Vat.
+- Unable to assess: no confident treatment match or no Return to Vat date.
+- This is an operational proxy, not proof of bacteriological cure.

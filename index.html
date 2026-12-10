@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#5c4b3a" />
-  <title>MQR & DCT Consult — Draft 0.7.37</title>
+  <title>MQR & DCT Consult — Draft 0.7.45 demo</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=0737" />
+  <link rel="stylesheet" href="styles.css?v=0745" />
 </head>
 <body>
   <header class="topbar">
@@ -15,7 +15,7 @@
       <h1>MQR & DCT Consult</h1>
       <p class="subtitle">Milk quality review, treatment analysis and dry cow consultation from farm data exports.</p>
     </div>
-    <span class="pill">Draft 0.7.37</span>
+    <span class="pill">Draft 0.7.45 demo</span>
   </header>
 
   <main class="page-shell">
@@ -72,16 +72,24 @@
         <div><span class="step">1</span><h2>Consult details</h2></div>
         <button class="button ghost" id="demoBtn" type="button">Load demo data</button>
       </div>
-      <div class="form-grid">
+      <div class="consult-core-grid">
         <label>Farm name<input id="farmName" autocomplete="off" placeholder="Farm / client" /></label>
         <label>Veterinarian<input id="vetName" autocomplete="off" placeholder="Veterinarian" /></label>
         <label>Season start year<input id="seasonYear" type="number" min="2000" max="2100" /></label>
-        <label class="herd-test-field">Current-season herd tests<select id="herdTests"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select><span id="herdTestsGuard" class="herd-test-guard neutral">Load the herd / SCC file to verify this automatically.</span></label>
         <label>Peak cows (No of cows Mated)<input id="peakCows" type="number" min="0" placeholder="e.g. 622" /></label>
         <label>First calvers (2 year olds)<input id="firstCalvers" type="number" min="0" placeholder="e.g. 152" /></label>
-        <label>SCC threshold — sealant / antibiotic DCT (×1000)<input id="sccTs" type="number" min="0" placeholder="e.g. 150" /></label>
-        <label id="laThresholdField" class="la-threshold-field">SCC cut-off — LA DCT (×1000)<input id="sccLa" type="number" min="0" placeholder="e.g. 250" /></label>
-        <label class="dct-mode-toggle"><span><strong>Use separate high / LA threshold</strong><small>Turn off for a single-cutoff herd: all cows requiring antibiotic DCT use the selected SA product.</small></span><input id="useLaThreshold" type="checkbox" checked /></label>
+        <label class="herd-test-field">Current-season herd tests<select id="herdTests"><option value="0">0 — No herd tests</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select><span id="herdTestsGuard" class="herd-test-guard neutral">Load the herd / SCC file to verify this automatically. Select 0 if no herd tests were completed this season.</span></label>
+      </div>
+      <div class="threshold-panel" aria-labelledby="thresholdPanelHeading">
+        <div class="threshold-panel-heading">
+          <div><span class="threshold-kicker">DCT protocol</span><h3 id="thresholdPanelHeading">SCC treatment thresholds</h3></div>
+          <p>Set the antibiotic DCT cut-off for this herd. Use the separate LA threshold only where the herd protocol requires two antibiotic DCT bands.</p>
+        </div>
+        <div class="threshold-grid">
+          <label>SCC threshold — sealant / antibiotic DCT (×1000)<input id="sccTs" type="number" min="0" placeholder="e.g. 150" /></label>
+          <label id="laThresholdField" class="la-threshold-field">SCC cut-off — LA DCT (×1000)<input id="sccLa" type="number" min="0" placeholder="e.g. 250" /></label>
+          <label class="dct-mode-toggle"><span><strong>Use separate high / LA threshold</strong><small>Off = one cut-off; every cow requiring antibiotic DCT uses the selected SA product.</small></span><input id="useLaThreshold" type="checkbox" checked /></label>
+        </div>
       </div>
       <div class="prescription-panel" aria-labelledby="prescriptionDetailsHeading">
         <div class="prescription-heading">
@@ -190,20 +198,26 @@
     </section>
 
     <section class="card action-card">
-      <div>
-        <span class="step">3</span><h2>Generate consultation</h2>
-        <p>Set the preferred dry-cow products first, then build the vet report, DCT order estimate and individual-cow recommendations.</p>
+      <div class="action-card-heading">
+        <div class="action-card-title"><span class="step">3</span><h2>Generate consultation</h2></div>
+        <p>Confirm the preferred dry-cow products, then build the vet report, DCT order estimate and individual-cow recommendations.</p>
       </div>
-      <div class="pre-report-product-step no-print">
-        <button id="setDctProductsBtn" class="button secondary product-action-button" type="button" aria-expanded="false" aria-controls="preReportDctProducts"><span class="button-step-number">1</span><span>Set DCT products</span></button>
-        <span id="preReportProductStatus" class="product-step-status">Products not set — CSV product fields will be blank.</span>
+      <div class="action-workflow no-print">
+        <div class="product-summary-panel">
+          <div class="workflow-label"><span class="workflow-step">1</span><div><strong>DCT products</strong><span id="preReportProductStatus" class="product-step-status">Products not set — CSV product fields will be blank.</span></div></div>
+          <button id="setDctProductsBtn" class="button secondary product-action-button" type="button" aria-expanded="false" aria-controls="preReportDctProducts"><span>Set products</span></button>
+        </div>
+        <div class="generate-actions">
+          <button id="generateBtn" class="button primary generate-report-button" type="button"><span class="workflow-step">2</span><span>Generate report</span></button>
+          <button id="viewReportBtn" class="button ghost hidden" type="button">View report ↓</button>
+          <span id="generateStatus" class="generate-status"></span>
+        </div>
       </div>
       <div id="preReportDctProducts" class="dct-product-controls pre-report-products hidden no-print" aria-label="Preferred DCT products">
         <div class="dct-product-control-copy"><strong>Select preferred products for this herd</strong><span>These selections are carried into the report and the individual-cow CSV export. You can still generate the report if either product is not yet decided.</span></div>
         <label><span>Preferred SA DCT product</span><select id="preferredSaProduct"><option value="">Select SA product</option><option value="duramast500">Duramast DC 500</option><option value="orbeninDryCow">Orbenin Dry Cow</option><option value="otherSa">Other — check label manually</option></select></label>
-        <label id="preferredLaProductField"><span>Preferred LA DCT product</span><select id="preferredLaProduct"><option value="">Select LA product</option><option value="quadrant">Quadrant DC</option><option value="duramast600">Duramast DC 600</option><option value="cepravin">Cepravin Dry Cow</option><option value="otherLa">Other — check label manually</option></select><small class="la-mode-hint">Only used when the separate high / LA threshold is enabled.</small></label>
+        <label id="preferredLaProductField"><span>Preferred LA DCT product</span><select id="preferredLaProduct"><option value="">Select LA product</option><option value="quadrant">Quadrant DC</option><option value="duramast600">Duramast DC 600</option><option value="cepravin">Cepravin Dry Cow</option><option value="otherLa">Other — check label manually</option></select></label>
       </div>
-      <div class="generate-actions"><button id="generateBtn" class="button primary generate-report-button" type="button"><span class="button-step-number">2</span><span>Generate report</span></button><button id="viewReportBtn" class="button ghost hidden" type="button">View report ↓</button><span id="generateStatus" class="generate-status"></span></div>
     </section>
 
     <section id="errorBox" class="error-box hidden" role="alert"></section>
@@ -217,7 +231,8 @@
         </div>
         <div class="report-actions">
           <button id="csvBtn" class="button report-export" type="button">Export recommendations CSV</button>
-          <button id="printBtn" class="button report-pdf" type="button">Print / Save PDF</button>
+          <button id="printBtn" class="button report-pdf" type="button">Download PDF</button>
+          <button id="paperPrintBtn" class="button report-print" type="button">Print</button>
           <button id="newFarmBtn" class="button report-new" type="button">New farm / Start new report</button>
         </div>
       </div>
@@ -342,6 +357,17 @@
         <div id="dairySmartSummary"></div>
       </article>
 
+      <article class="report-card full-width treatment-response-card">
+        <div class="card-title-row">
+          <div>
+            <h3>Pathogen treatment response <span class="experimental-pill">Experimental</span></h3>
+            <p>Links positive DairySmart samples to the MINDA mastitis Treatment Register using cow, quarter and treatment timing.</p>
+          </div>
+          <span class="mini-note">Treatment-response proxy</span>
+        </div>
+        <div id="treatmentResponseSummary"></div>
+      </article>
+
       <article class="report-card full-width dct-card">
         <div class="card-title-row"><div><h3>DCT consultation & order estimate</h3><p>Recommendations use pregnancy status, current-season SCC history and mastitis treatment history. Clinical/subclinical mastitis cows are included in the antibiotic-DCT combination order using the selected herd protocol.</p></div></div>
         <div class="dct-layout">
@@ -358,7 +384,7 @@
         <div class="recommendation-guide" aria-label="Individual cow recommendation guide">
           <div>
             <h4>Data completeness legend</h4>
-            <p><b>Pregnancy</b> = pregnancy diagnosis missing. <b>BCS</b> = body condition score missing. <b>Expected calving</b> = expected calving date missing for a cow that is not recorded as Empty. Empty cows do not require an expected calving date. <b>Partial SCC</b> = one or more expected current-season herd-test SCC results are missing or recorded as 0.</p>
+            <p><b>Pregnancy</b> = pregnancy diagnosis missing. <b>BCS</b> = body condition score missing. <b>Expected calving</b> = expected calving date missing for a cow that is not recorded as Empty. Empty cows do not require an expected calving date. <b>Partial SCC</b> = one or more expected current-season herd-test SCC results are missing or recorded as 0. <b>No current H/T</b> = no herd tests were completed in the selected season, so SCC-based DCT allocation is unavailable.</p>
           </div>
           <div>
             <h4>How dry-off advice is calculated</h4>
@@ -391,7 +417,7 @@
     </section>
   </main>
 
-  <script src="mpi-acvm-products.js?v=0737"></script>
-  <script src="app.js?v=0737"></script>
+  <script src="mpi-acvm-products.js?v=0745"></script>
+  <script defer src="app.js?v=0745"></script>
 </body>
 </html>
