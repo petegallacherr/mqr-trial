@@ -973,6 +973,97 @@ function ensurePdfLibrariesLoaded(){
 function pdfSafeFilenamePart(value){
   return clean(value).replace(/[^a-z0-9_-]+/gi,'-').replace(/^-+|-+$/g,'')||'farm';
 }
+function clonePdfTableWithRows(sourceTable,rows){
+  const table=sourceTable.cloneNode(false);
+  table.removeAttribute('id');
+  const head=sourceTable.querySelector('thead');
+  if(head)table.appendChild(head.cloneNode(true));
+  const body=document.createElement('tbody');
+  rows.forEach(row=>body.appendChild(row.cloneNode(true)));
+  table.appendChild(body);
+  return table;
+}
+function pdfContinuationHeading(title,label='Continued'){
+  const row=document.createElement('div');
+  row.className='card-title-row pdf-continuation-title-row';
+  const left=document.createElement('div');
+  const h=document.createElement('h3');h.textContent=title;
+  const p=document.createElement('p');p.textContent='Continuation of the previous report section.';
+  left.append(h,p);
+  const pill=document.createElement('span');pill.className='mini-note';pill.textContent=label;
+  row.append(left,pill);
+  return row;
+}
+function splitDairySmartForPdf(clone){
+  const card=clone.querySelector('#dairySmartReportCard');
+  if(!card)return;
+  const wrap=card.querySelector('.dairy-smart-table-wrap');
+  const table=wrap?.querySelector('table');
+  const body=table?.querySelector('tbody');
+  if(!wrap||!table||!body)return;
+  const rows=[...body.rows];
+  if(rows.length<=18)return;
+
+  const context=card.querySelector('.context-note');
+  const firstRows=rows.slice(0,12);
+  const remaining=rows.slice(12);
+  body.replaceChildren(...firstRows.map(r=>r.cloneNode(true)));
+  context?.remove();
+
+  let anchor=card;
+  const chunkSize=20;
+  for(let i=0;i<remaining.length;i+=chunkSize){
+    const chunk=remaining.slice(i,i+chunkSize);
+    const continuation=document.createElement('article');
+    continuation.className='report-card full-width pdf-continuation-card dairy-smart-pdf-continuation';
+    continuation.appendChild(pdfContinuationHeading('DairySmart mastitis results'));
+    const chunkWrap=document.createElement('div');
+    chunkWrap.className='table-wrap no-max pdf-continuation-table';
+    chunkWrap.appendChild(clonePdfTableWithRows(table,chunk));
+    continuation.appendChild(chunkWrap);
+    if(i+chunkSize>=remaining.length&&context)continuation.appendChild(context.cloneNode(true));
+    anchor.after(continuation);
+    anchor=continuation;
+  }
+}
+function splitTreatmentResponseForPdf(clone){
+  const card=clone.querySelector('#treatmentResponseCard');
+  if(!card)return;
+  const details=card.querySelector('.response-detail');
+  const table=details?.querySelector('table');
+  const body=table?.querySelector('tbody');
+  if(!details||!table||!body)return;
+  const rows=[...body.rows];
+  if(!rows.length){details.remove();return;}
+
+  const note=card.querySelector('.context-note');
+  const auditTitle=document.createElement('div');
+  auditTitle.className='pdf-audit-heading';
+  auditTitle.textContent='Matched cultured cases and treatment response';
+  const auditWrap=document.createElement('div');
+  auditWrap.className='table-wrap no-max pdf-continuation-table';
+  const firstCount=Math.min(10,rows.length);
+  auditWrap.appendChild(clonePdfTableWithRows(table,rows.slice(0,firstCount)));
+  details.replaceWith(auditTitle,auditWrap);
+  note?.remove();
+
+  let anchor=card;
+  const remaining=rows.slice(firstCount),chunkSize=14;
+  for(let i=0;i<remaining.length;i+=chunkSize){
+    const chunk=remaining.slice(i,i+chunkSize);
+    const continuation=document.createElement('article');
+    continuation.className='report-card full-width pdf-continuation-card treatment-response-pdf-continuation';
+    continuation.appendChild(pdfContinuationHeading('Pathogen treatment response - matched cases'));
+    const chunkWrap=document.createElement('div');
+    chunkWrap.className='table-wrap no-max pdf-continuation-table';
+    chunkWrap.appendChild(clonePdfTableWithRows(table,chunk));
+    continuation.appendChild(chunkWrap);
+    if(i+chunkSize>=remaining.length&&note)continuation.appendChild(note.cloneNode(true));
+    anchor.after(continuation);
+    anchor=continuation;
+  }
+  if(!remaining.length&&note)card.appendChild(note.cloneNode(true));
+}
 function buildPdfExportClone(){
   const clone=els.report.cloneNode(true);
   clone.id='pdfExportReport';
@@ -981,6 +1072,10 @@ function buildPdfExportClone(){
   for(const selector of ['.report-actions','#cowRecommendationsSection','.scc-source-details','.mastitis-chart-tooltip']){
     clone.querySelectorAll(selector).forEach(el=>el.remove());
   }
+  // Long data tables are split into separate PDF-only continuation cards so a
+  // page break never leaves a detached strip of rows without its heading/header.
+  splitDairySmartForPdf(clone);
+  splitTreatmentResponseForPdf(clone);
   // Capture the report at its normal desktop width. We do not squeeze/reflow the
   // report to A4 before capture; the finished canvas is scaled into the PDF.
   clone.querySelectorAll('.table-wrap,.mastitis-chart-scroll,.dairy-smart-table-wrap').forEach(el=>{
@@ -998,9 +1093,14 @@ function pdfPageSlices(clone,canvas,usableWidthMm=194,usableHeightMm=277){
   // Direct report children are the cleanest visual break points: header, facts,
   // coverage, KPI grid, summary, report cards and report grids.
   const candidates=[...clone.children]
-    .map(el=>{
+    .flatMap(el=>{
       const r=el.getBoundingClientRect();
-      return Math.round((r.bottom-cloneRect.top)*yScale);
+      const points=[Math.round((r.bottom-cloneRect.top)*yScale)];
+      // For PDF-only continuation cards, the top edge is also a safe break.
+      // This lets the paginator move an entire continuation box to the next
+      // page rather than cutting through it when the previous page is nearly full.
+      if(el.classList.contains('pdf-continuation-card'))points.push(Math.round((r.top-cloneRect.top)*yScale));
+      return points;
     })
     .filter(y=>y>0&&y<canvas.height)
     .sort((a,b)=>a-b);
