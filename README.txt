@@ -1,6 +1,6 @@
-MQR & DCT Consult — Draft 0.7.49 demo
+MQR & DCT Consult — Draft 0.7.50 demo
 
-Change in 0.7.49 demo:
+Change in 0.7.50 demo:
 - PDF-only long-table continuation layout added for DairySmart sample detail and experimental pathogen treatment-response audit.
 - Long tables are split into clean continuation report cards with repeated section headings and repeated table column headers.
 - DairySmart first PDF card retains the result overview; later rows move into 'continued' cards.
@@ -170,3 +170,10 @@ Experimental v0.7.45 demo:
 - Apparent non-response/escalation: extended treatment, antibiotic change, same-quarter retreatment, or same pathogen re-isolated after Return to Vat.
 - Unable to assess: no confident treatment match or no Return to Vat date.
 - This is an operational proxy, not proof of bacteriological cure.
+
+v0.7.50 demo PDF pagination refinement:
+- Removed forced new-page behavior from every continuation card.
+- Continuation boxes can now share a PDF page when they fit.
+- The paginator avoids cutting a top-level report box in half when that box can fit cleanly on the next page.
+- Long tables retain repeated headings/column headers from the continuation-card system.
+- Report calculations and on-screen layout are unchanged.

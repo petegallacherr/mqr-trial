@@ -1028,7 +1028,7 @@ function splitDairySmartForPdf(clone){
   const chunks=balancedPdfChunks(rows,16);
   chunks.forEach((chunk,index)=>{
     const continuation=document.createElement('article');
-    continuation.className='report-card full-width pdf-continuation-card pdf-page-break-before dairy-smart-pdf-continuation';
+    continuation.className='report-card full-width pdf-continuation-card dairy-smart-pdf-continuation';
     continuation.appendChild(pdfContinuationHeading('DairySmart mastitis results'));
     const chunkWrap=document.createElement('div');
     chunkWrap.className='table-wrap no-max pdf-continuation-table';
@@ -1061,7 +1061,7 @@ function splitTreatmentResponseForPdf(clone){
   const chunks=balancedPdfChunks(rows,16);
   chunks.forEach((chunk,index)=>{
     const continuation=document.createElement('article');
-    continuation.className='report-card full-width pdf-continuation-card pdf-page-break-before treatment-response-pdf-continuation';
+    continuation.className='report-card full-width pdf-continuation-card treatment-response-pdf-continuation';
     continuation.appendChild(pdfContinuationHeading('Pathogen treatment response - matched cases'));
     const chunkWrap=document.createElement('div');
     chunkWrap.className='table-wrap no-max pdf-continuation-table';
@@ -1098,35 +1098,53 @@ function pdfPageSlices(clone,canvas,usableWidthMm=194,usableHeightMm=277){
   const cloneRect=clone.getBoundingClientRect();
   const cssHeight=Math.max(clone.scrollHeight,cloneRect.height,1);
   const yScale=canvas.height/cssHeight;
-  // Direct report children are the cleanest visual break points: header, facts,
-  // coverage, KPI grid, summary, report cards and report grids.
-  const candidates=[...clone.children]
-    .flatMap(el=>{
-      const r=el.getBoundingClientRect();
-      const points=[Math.round((r.bottom-cloneRect.top)*yScale)];
-      if(el.classList.contains('pdf-continuation-card'))points.push(Math.round((r.top-cloneRect.top)*yScale));
-      return points;
-    })
-    .filter(y=>y>0&&y<canvas.height)
+
+  // Treat every top-level report block as a box. The paginator may place several
+  // boxes on one PDF page, but if the natural page edge lands inside a box that
+  // can fit on a page by itself, move that whole box to the next page instead of
+  // slicing through it. Oversized blocks may still be sliced as a last resort.
+  const blocks=[...clone.children].map(el=>{
+    const r=el.getBoundingClientRect();
+    return{
+      el,
+      top:Math.max(0,Math.round((r.top-cloneRect.top)*yScale)),
+      bottom:Math.min(canvas.height,Math.round((r.bottom-cloneRect.top)*yScale))
+    };
+  }).filter(b=>b.bottom>b.top+2).sort((a,b)=>a.top-b.top);
+
+  const candidates=[...new Set(blocks.flatMap(b=>[b.top,b.bottom]))]
+    .filter(v=>v>0&&v<canvas.height)
     .sort((a,b)=>a-b);
-  const forcedBreaks=[...clone.querySelectorAll('.pdf-page-break-before')]
-    .map(el=>Math.round((el.getBoundingClientRect().top-cloneRect.top)*yScale))
-    .filter(y=>y>0&&y<canvas.height)
-    .sort((a,b)=>a-b);
+
   const slices=[];
   let y=0;
   while(y<canvas.height-2){
     const remaining=canvas.height-y;
     if(remaining<=maxSlicePx){slices.push([y,remaining]);break;}
+
     const target=y+maxSlicePx;
-    const minBreak=y+maxSlicePx*0.68;
-    // Continuation boxes are designed as page-sized units. If one begins before
-    // the natural page end, start a new page there instead of placing half of
-    // the next box in the remaining space.
-    const forced=forcedBreaks.find(v=>v>y+80&&v<=target-6);
-    const safe=candidates.filter(v=>v>minBreak&&v<=target-6);
-    let cut=forced ?? (safe.length?safe[safe.length-1]:Math.round(target));
-    if(cut<=y+20)cut=Math.round(target);
+    const minUseful=y+maxSlicePx*0.40;
+    const containing=blocks.find(b=>b.top<target-6&&b.bottom>target+6);
+    let cut=null;
+
+    if(containing){
+      const blockHeight=containing.bottom-containing.top;
+      const usedBeforeBlock=containing.top-y;
+      // If this block fits on a page and there is a reasonable amount of content
+      // already on the current page, start the block on the next page.
+      if(blockHeight<=maxSlicePx*0.97&&usedBeforeBlock>=maxSlicePx*0.28){
+        cut=containing.top;
+      }
+    }
+
+    if(cut==null){
+      // Prefer the latest clean box boundary near the natural page end. This
+      // allows multiple continuation cards to share a page when they fit.
+      const safe=candidates.filter(v=>v>minUseful&&v<=target-6);
+      if(safe.length)cut=safe[safe.length-1];
+    }
+
+    if(cut==null||cut<=y+40)cut=Math.round(target);
     slices.push([y,cut-y]);
     y=cut;
   }

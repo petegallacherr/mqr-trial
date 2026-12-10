@@ -463,10 +463,12 @@
 }
 .pdf-export-report .response-case-row.success td,.pdf-export-report .response-case-row.failure td,.pdf-export-report .response-case-row.unknown td,.pdf-export-report .response-tint-success,.pdf-export-report .response-tint-failure,.pdf-export-report .response-tint-unknown,.pdf-export-report .response-pathogen-table thead th:nth-child(3),.pdf-export-report .response-pathogen-table thead th:nth-child(4),.pdf-export-report .response-pathogen-table thead th:nth-child(5){-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
-/* v0.7.49-demo - balanced PDF continuation pages */
+/* v0.7.50-demo - balanced PDF continuation pages */
 .pdf-export-report .pdf-continuation-card{padding:20px 22px;margin-top:16px}
 .pdf-export-report .pdf-continuation-table th{font-size:10px;line-height:1.15;padding:8px 7px}
 .pdf-export-report .pdf-continuation-table td{font-size:10px;line-height:1.25;padding:7px 7px;vertical-align:top}
 .pdf-export-report .dairy-smart-pdf-continuation .pdf-continuation-title-row,
 .pdf-export-report .treatment-response-pdf-continuation .pdf-continuation-title-row{margin-bottom:10px;padding-bottom:8px}
 .pdf-export-report .pdf-continuation-card .context-note{font-size:10px;line-height:1.35}
+
+/* v0.7.50-demo - smart PDF packing: continuation cards may share a page; paginator avoids splitting boxes where possible. */
