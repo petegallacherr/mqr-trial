@@ -1,3 +1,17 @@
+MQR & DCT Consult — Draft 0.7.52
+
+Change in 0.7.52:
+- Replaced the separate mastitis Treatment Register and previous DCT/ITS uploads with one required full MINDA Treatment Register.
+- Recommended export window is 1 March immediately before the selected dairy season through to the current date.
+- Automatically separates selected-season mastitis, previous DCT/ITS, later dry-off rows, and unrelated/ignored treatments.
+- Mastitis classification is driven by the recorded Condition/diagnosis rather than medicine name.
+- Clinical MQR/SMARTSAMM analysis excludes subclinical mastitis, while subclinical history still influences individual-cow DCT advice.
+- Previous DCT/ITS is resolved at cow level; where multiple qualifying dry-off dates exist, the latest qualifying episode on/before current-season calving is used and the cow is flagged rather than double-counted.
+- Added an on-screen Treatment Register audit with source date range, mastitis/DCT/ignored counts, late-lookback warning, and wrong-file detection.
+- Added Cloxamp DC recognition for dry-cow treatment classification.
+- Existing SCC, DCT recommendation, DairySmart, Mastaplex, AMR, PDF and pathogen-response features retained.
+- Service-worker/cache assets bumped to v0752.
+
 MQR & DCT Consult — Draft 0.7.51 demo
 
 Change in 0.7.51 demo:
