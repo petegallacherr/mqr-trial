@@ -1,3 +1,11 @@
+MQR & DCT Consult — Draft 0.7.55
+
+Changes from 0.7.54:
+- Mastaplex/Mastatest culture-result visual changed from a doughnut to a full pie chart.
+- Culture-result palette changed to brighter, higher-contrast colours for quicker visual separation on screen and in PDF output.
+- Pie size and legend markers slightly increased.
+- No culture calculations, plate counts, SCC, mastitis, DCT, or other report logic changed.
+
 MQR & DCT Consult — Draft 0.7.54
 
 Change in 0.7.54:
@@ -7,7 +15,7 @@ Change in 0.7.54:
 - Adds an SCC interval chart comparing average new infections/month, cures/month and clinical mastitis cases/month.
 - Retains same-stage season-on-season comparison with the existing 45-day boundary tolerance.
 - Replaces the quarter-distribution bars with a four-box udder visual (LF/RF/LR/RR), keeping multi-quarter and unrecorded-quarter cases separate.
-- Adds a Mastaplex/Mastatest culture-result pie/donut visual while retaining the detailed organism groupings.
+- Adds a Mastaplex/Mastatest culture-result full pie visual while retaining the detailed organism groupings.
 - Detects Mastatest Product / plate-type fields and reports total plates/cartridges used by type within the selected season, including no-growth and not-evaluated tests.
 - Adds recovery for Mastatest rows containing unquoted commas in the free-text Reference field so the trailing Product/plate type remains correctly aligned.
 - Service-worker/cache assets bumped to v0754.

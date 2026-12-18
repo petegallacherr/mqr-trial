@@ -911,10 +911,10 @@ function mastaplexPieHtml(items){
   if(!items?.length)return'';
   const sorted=items.slice().sort((a,b)=>b[1]-a[1]),head=sorted.slice(0,6),rest=sorted.slice(6).reduce((a,x)=>a+x[1],0),shown=rest?[...head,['Other results',rest]]:head,total=shown.reduce((a,x)=>a+x[1],0);
   if(!total)return'';
-  const colors=['#5c4b3a','#5f7f8f','#c99e72','#7b9270','#a79075','#8a6f63','#b9ada1'];let angle=0,paths='';
-  shown.forEach(([name,n],i)=>{const sweep=n/total*360;if(sweep>=359.999)paths+=`<circle cx="110" cy="110" r="88" fill="${colors[i%colors.length]}"><title>${safe(name)}: ${fmt(n)}</title></circle>`;else{paths+=`<path d="${pieSlicePath(110,110,88,angle,angle+sweep)}" fill="${colors[i%colors.length]}"><title>${safe(name)}: ${fmt(n)} (${pct(n,total)})</title></path>`;}angle+=sweep;});
+  const colors=['#008C95','#2563EB','#F2B134','#E4572E','#2FA84F','#D94688','#7C3AED'];let angle=0,paths='';
+  shown.forEach(([name,n],i)=>{const sweep=n/total*360;if(sweep>=359.999)paths+=`<circle cx="110" cy="110" r="96" fill="${colors[i%colors.length]}"><title>${safe(name)}: ${fmt(n)}</title></circle>`;else{paths+=`<path d="${pieSlicePath(110,110,96,angle,angle+sweep)}" fill="${colors[i%colors.length]}" stroke="#fff" stroke-width="2"><title>${safe(name)}: ${fmt(n)} (${pct(n,total)})</title></path>`;}angle+=sweep;});
   const legend=shown.map(([name,n],i)=>`<div class="mastaplex-pie-legend-row"><i style="background:${colors[i%colors.length]}"></i><span>${safe(name)}</span><strong>${fmt(n)}</strong><small>${pct(n,total)}</small></div>`).join('');
-  return`<section class="mastaplex-pie-card"><h4>Culture-result distribution</h4><div class="mastaplex-pie-layout"><svg class="mastaplex-pie" viewBox="0 0 220 220" role="img" aria-label="Mastaplex cultured growth distribution">${paths}<circle cx="110" cy="110" r="42" fill="#fff"></circle><text x="110" y="105" text-anchor="middle" class="mastaplex-pie-total">${fmt(total)}</text><text x="110" y="124" text-anchor="middle" class="mastaplex-pie-label">results</text></svg><div class="mastaplex-pie-legend">${legend}</div></div></section>`;
+  return`<section class="mastaplex-pie-card"><h4>Culture-result distribution</h4><div class="mastaplex-pie-layout"><svg class="mastaplex-pie" viewBox="0 0 220 220" role="img" aria-label="Mastaplex cultured growth distribution — ${fmt(total)} results">${paths}</svg><div class="mastaplex-pie-legend">${legend}</div></div></section>`;
 }
 function mastaplexPlateHtml(counts,total){
   const items=Object.entries(counts||{}).sort((a,b)=>b[1]-a[1]);if(!items.length)return'';
