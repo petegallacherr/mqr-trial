@@ -116,7 +116,17 @@ function matrixToObjects(matrix,kind){
   for(let i=0;i<Math.min(10,matrix.length);i++){const sc=headerScore(matrix[i],kind);if(sc>bestScore){bestScore=sc;best=i}}
   const headers=matrix[best].map((h,i)=>clean(h)||`Column ${i+1}`);const seen={};
   headers.forEach((h,i)=>{if(seen[h])headers[i]=`${h} ${i+1}`;seen[headers[i]]=1});
-  return matrix.slice(best+1).filter(r=>r.some(x=>clean(x))).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]??''])));
+  return matrix.slice(best+1).filter(r=>r.some(x=>clean(x))).map(r=>{
+    const obj=Object.fromEntries(headers.map((h,i)=>[h,r[i]??'']));
+    // Some Mastatest exports contain unquoted commas in the free-text Reference field.
+    // The stable fields at the end of the row are recovered from the right-hand side so
+    // Client / Account / Product (plate type) / Lapbox remain aligned.
+    if(kind==='mastaplex'&&r.length>headers.length){
+      const tail=['Lapbox ID','Product','Account name','Client name'];
+      tail.forEach((name,j)=>{const h=headers.find(x=>norm(x)===norm(name));if(h)obj[h]=r[r.length-1-j]??obj[h];});
+    }
+    return obj;
+  });
 }
 let xlsxLoadPromise=null;
 function ensureXlsx(){
@@ -203,6 +213,7 @@ function detectMastaplex(rows){
     tag:findHeader(h,['Tag','Animal ID','Cow Number','Cow No','Animal','ID','Cow'],['tag','cow','animalid']),
     species:findHeader(h,['Species','Organism','Growth','Result','Bacteria','Pathogen','Identification'],['species','organism','growth','bacteria','pathogen','identification']),
     quarter:findHeader(h,['Quarter','Affected Quarter'],['quarter']),
+    plateType:findHeader(h,['Product','Plate Type','Plate','Cartridge Type','Cartridge'],['platetype','cartridgetype','product']),
     date:findHeader(h,['Sample Date','Test Date','Collection Date','Culture Date','Result Date','Date','Date/Time','Date Time','Test Date/Time','Sample Date/Time','Created Date','Created At','Date Created','Started Date','Start Date','Test Started','Started At','Completed Date','Completed At'],['sampledate','testdate','collectiondate','culturedate','resultdate','datetime','createddate','createdat','datecreated','startdate','teststarted','startedat','completeddate','completedat'])
   };
   if(!map.date){
@@ -475,22 +486,27 @@ function treatmentRecords(data,mode){
 }
 function indexByCow(records){const m=new Map();for(const r of records){if(!m.has(r.id))m.set(r.id,[]);m.get(r.id).push(r)}return m}
 function indexMastaplex(data,seasonYear){
-  const byCow=new Map(),m=data?.map||{};
+  const byCow=new Map(),records=[],plateCounts={},m=data?.map||{};
   let recognised=0,inSeason=0,outOfSeason=0,undated=0,firstParsed=null,lastParsed=null;
   for(const r of data?.rows||[]){
-    const id=clean(r[m.tag]),species=clean(r[m.species]);
-    if(!id||!species)continue;
-    recognised++;
+    const id=clean(r[m.tag]),species=clean(r[m.species]),plateType=m.plateType?clean(r[m.plateType]):'';
+    if(id&&species)recognised++;
     const date=m.date?parseDate(r[m.date]):null;
-    if(!date){undated++;continue;}
+    if(!date){if(id||species||plateType)undated++;continue;}
     if(!firstParsed||date<firstParsed)firstParsed=date;
     if(!lastParsed||date>lastParsed)lastParsed=date;
-    if(!inDairySeason(date,seasonYear)){outOfSeason++;continue;}
+    if(!inDairySeason(date,seasonYear)){if(id||species||plateType)outOfSeason++;continue;}
+    // A dated test row represents a plate/cartridge used even when the culture was
+    // no-growth or not evaluable. Keep plate utilisation separate from growth classification.
+    if(plateType)plateCounts[plateType]=(plateCounts[plateType]||0)+1;
+    if(!id||!species)continue;
     inSeason++;
+    records.push({id,date,species,quarter:clean(r[m.quarter]),plateType});
     if(!byCow.has(id))byCow.set(id,[]);
     byCow.get(id).push(species);
   }
-  return{byCow,recognised,inSeason,outOfSeason,undated,dateHeader:m.date||'',firstParsed,lastParsed};
+  const platesTotal=Object.values(plateCounts).reduce((a,b)=>a+b,0);
+  return{byCow,records,plateCounts,platesTotal,recognised,inSeason,outOfSeason,undated,dateHeader:m.date||'',plateTypeHeader:m.plateType||'',firstParsed,lastParsed};
 }
 function mastaplexGroup(result){
   const s=clean(result).toLowerCase().replace(/[._-]+/g,' ').replace(/\s+/g,' ').trim();
@@ -646,6 +662,8 @@ function sccTrendSeasonOffset(d,seasonYear){
   if(!d)return null;
   return Math.round((d-new Date(seasonYear,5,1))/DAY_MS);
 }
+function sccTrendSeasonYear(d){return d?(d.getMonth()>=5?d.getFullYear():d.getFullYear()-1):null;}
+function sccTrendSeasonLabel(y){return y==null?'Undated':`${y}/${String(y+1).slice(-2)}`;}
 function sccTrendInterval(rows,tagHeader,fromTest,toTest,threshold,seasonYear){
   let usable=0,priorLow=0,priorHigh=0,newInfection=0,cured=0,retainedHigh=0,remainedLow=0;
   const seen=new Set();
@@ -657,30 +675,40 @@ function sccTrendInterval(rows,tagHeader,fromTest,toTest,threshold,seasonYear){
     if(a<threshold){priorLow++;if(b>=threshold)newInfection++;else remainedLow++;}
     else{priorHigh++;if(b<threshold)cured++;else retainedHigh++;}
   }
-  const rate=(n,d)=>d? n/d*100:null;
+  const rate=(n,d)=>d?n/d*100:null;
+  const intervalDays=fromTest.date&&toTest.date?Math.max(1,daysBetween(toTest.date,fromTest.date)):null;
+  const intervalMonths=intervalDays!=null?intervalDays/30.44:null;
   return{
     from:fromTest,to:toTest,seasonYear,usable,priorLow,priorHigh,newInfection,cured,retainedHigh,remainedLow,
     newRate:rate(newInfection,priorLow),cureRate:rate(cured,priorHigh),retainedRate:rate(retainedHigh,priorHigh),lowRate:rate(remainedLow,priorLow),
     startOffset:fromTest.date?sccTrendSeasonOffset(fromTest.date,seasonYear):null,
-    endOffset:toTest.date?sccTrendSeasonOffset(toTest.date,seasonYear):null
+    endOffset:toTest.date?sccTrendSeasonOffset(toTest.date,seasonYear):null,
+    intervalDays,intervalMonths,
+    newPerMonth:intervalMonths?newInfection/intervalMonths:null,
+    curePerMonth:intervalMonths?cured/intervalMonths:null,
+    mastitisCases:null,mastitisPerMonth:null,mastitisAvailable:false
   };
 }
 function buildSccTrendAnalysis(rows,hm,seasonYear,threshold,herdTests){
+  const labelTest=t=>t.date?sccDateLabel(t.date):clean(t.header);
   const makeIntervals=(tests,y)=>tests.slice(1).map((to,i)=>sccTrendInterval(rows,hm.tag,tests[i],to,threshold,y));
-  let currentTests=[],previousTests=[],dated=false;
+  let dated=false,currentTests=[],previousTests=[],allSeasons=[];
   if(hm.herdTestMode==='dated'){
     dated=true;
     const all=(hm.sccAll||[]).map(header=>({header,date:parseSccHeaderDate(header)})).filter(x=>x.date).sort((a,b)=>a.date-b.date);
-    const curStart=new Date(seasonYear,5,1),curEnd=new Date(seasonYear+1,5,1),prevStart=new Date(seasonYear-1,5,1);
-    currentTests=all.filter(x=>x.date>=curStart&&x.date<curEnd);
-    previousTests=all.filter(x=>x.date>=prevStart&&x.date<curStart);
+    const grouped=new Map();
+    for(const t of all){const y=sccTrendSeasonYear(t.date);if(!grouped.has(y))grouped.set(y,[]);grouped.get(y).push({...t,label:labelTest(t)});}
+    allSeasons=[...grouped.entries()].sort((a,b)=>a[0]-b[0]).map(([y,tests])=>({seasonYear:y,label:sccTrendSeasonLabel(y),tests,intervals:makeIntervals(tests,y)}));
+    currentTests=(grouped.get(seasonYear)||[]).map(t=>({...t,label:labelTest(t)}));
+    previousTests=(grouped.get(seasonYear-1)||[]).map(t=>({...t,label:labelTest(t)}));
   }else if(herdTests>0){
-    currentTests=(hm.scc||[]).slice(0,herdTests).map(header=>({header,date:null})).reverse();
+    currentTests=(hm.scc||[]).slice(0,herdTests).map(header=>({header,date:null,label:clean(header)})).reverse();
+    allSeasons=[{seasonYear,label:sccTrendSeasonLabel(seasonYear),tests:currentTests,intervals:makeIntervals(currentTests,seasonYear)}];
   }
-  const labelTest=t=>t.date?sccDateLabel(t.date):clean(t.header);
-  currentTests=currentTests.map(t=>({...t,label:labelTest(t)}));
-  previousTests=previousTests.map(t=>({...t,label:labelTest(t)}));
-  const currentIntervals=makeIntervals(currentTests,seasonYear),previousIntervals=makeIntervals(previousTests,seasonYear-1);
+  const currentGroup=allSeasons.find(x=>x.seasonYear===seasonYear);
+  const previousGroup=allSeasons.find(x=>x.seasonYear===seasonYear-1);
+  const currentIntervals=currentGroup?currentGroup.intervals:makeIntervals(currentTests,seasonYear);
+  const previousIntervals=previousGroup?previousGroup.intervals:makeIntervals(previousTests,seasonYear-1);
   const seasonComparisons=[];
   if(dated&&currentIntervals.length&&previousIntervals.length){
     const used=new Set(),toleranceDays=45;
@@ -697,10 +725,28 @@ function buildSccTrendAnalysis(rows,hm,seasonYear,threshold,herdTests){
       if(best){used.add(best.index);seasonComparisons.push({current:cur,previous:best.prev,startDiff:best.startDiff,endDiff:best.endDiff});}
     }
   }
-  return{dated,currentTests,previousTests,currentIntervals,previousIntervals,seasonComparisons,matchToleranceDays:45};
+  return{dated,currentTests,previousTests,currentIntervals,previousIntervals,allSeasons,seasonComparisons,matchToleranceDays:45};
+}
+function clinicalCaseEventsForTrend(records){
+  const rows=(records||[]).filter(r=>r.category==='Mastitis - Clinical'&&r.date),groups=new Map();
+  for(const r of rows){const key=`${r.id}|${dateKey(r.date)}`;if(!groups.has(key))groups.set(key,{id:r.id,date:r.date,hasAntibiotic:false,force:false});const g=groups.get(key);if(r.forceClinicalCase)g.force=true;if(!isNSAID(r.drug)&&r.drug)g.hasAntibiotic=true;}
+  return[...groups.values()].filter(x=>x.hasAntibiotic||x.force).sort((a,b)=>a.date-b.date);
+}
+function annotateSccTrendMastitis(trends,records,coverageStart,coverageEnd){
+  if(!trends)return trends;
+  const events=clinicalCaseEventsForTrend(records),intervals=trends.allSeasons?.flatMap(s=>s.intervals)||trends.currentIntervals||[];
+  for(const x of intervals){
+    if(!x.from.date||!x.to.date||!x.intervalMonths)continue;
+    const covered=!!(coverageStart&&coverageEnd&&x.from.date>=coverageStart&&x.to.date<=coverageEnd);
+    x.mastitisAvailable=covered;
+    if(covered){x.mastitisCases=events.filter(e=>e.date>x.from.date&&e.date<=x.to.date).length;x.mastitisPerMonth=x.mastitisCases/x.intervalMonths;}
+  }
+  return trends;
 }
 function sccTrendRateText(n,d){return d?`${pct(n,d)} (${fmt(n)}/${fmt(d)})`:'N/A';}
-function sccTrendRateCell(n,d){return d?`<strong>${pct(n,d)}</strong><small>${fmt(n)} / ${fmt(d)}</small>`:'<strong>N/A</strong><small>No cows at risk</small>';}
+function sccTrendMonthlyText(v){return v==null?'N/A':`${v.toFixed(1)}/month`;}
+function sccTrendRateCell(n,d,perMonth=null){return d?`<strong>${pct(n,d)}</strong><small>${fmt(n)} / ${fmt(d)}${perMonth!=null?` · ${perMonth.toFixed(1)}/month`:''}</small>`:'<strong>N/A</strong><small>No cows at risk</small>';}
+function sccTrendMastitisCell(x){return x.mastitisAvailable?`<strong>${fmt(x.mastitisCases)}</strong><small>${sccTrendMonthlyText(x.mastitisPerMonth)}</small>`:'<strong>N/A</strong><small>Treatment-register coverage unavailable</small>';}
 function sccTrendDeltaCell(current,previous,betterDirection){
   if(current==null||previous==null)return'<span class="scc-trend-delta neutral">N/A</span>';
   const delta=current-previous,abs=Math.abs(delta),arrow=delta>0.049?'↑':delta<-0.049?'↓':'→';
@@ -708,29 +754,36 @@ function sccTrendDeltaCell(current,previous,betterDirection){
   return`<span class="scc-trend-delta ${tone}">${arrow} ${abs.toFixed(1)} pp</span>`;
 }
 function sccTrendIntervalLabel(x){return`${safe(x.from.label)} → ${safe(x.to.label)}`;}
+function renderSccMonthlyChart(trends){
+  if(!trends?.dated)return'';
+  const intervals=(trends.allSeasons||[]).flatMap(s=>s.intervals).filter(x=>x.intervalMonths&&x.newPerMonth!=null&&x.curePerMonth!=null);
+  if(!intervals.length)return'';
+  const W=Math.max(900,intervals.length*122),H=330,L=54,R=22,T=28,B=76,plotW=W-L-R,plotH=H-T-B;
+  const vals=intervals.flatMap(x=>[x.newPerMonth,x.curePerMonth,x.mastitisAvailable?x.mastitisPerMonth:null]).filter(v=>v!=null&&Number.isFinite(v));
+  const max=Math.max(1,...vals),nice=Math.ceil(max/5)*5||5,groupW=plotW/intervals.length,barW=Math.min(19,groupW/5);
+  let grid='',bars='',labels='';
+  for(let i=0;i<=4;i++){const v=nice*i/4,y=T+plotH-(v/nice)*plotH;grid+=`<line class="scc-month-grid" x1="${L}" y1="${y}" x2="${W-R}" y2="${y}"></line><text class="scc-month-axis" x="${L-8}" y="${y+4}" text-anchor="end">${v.toFixed(v<10?1:0)}</text>`;}
+  intervals.forEach((x,i)=>{const cx=L+groupW*(i+.5),items=[['new',x.newPerMonth],['cure',x.curePerMonth],['mastitis',x.mastitisAvailable?x.mastitisPerMonth:null]];items.forEach(([cls,v],j)=>{if(v==null)return;const h=(v/nice)*plotH,xx=cx+(j-1)*barW*1.35-barW/2;bars+=`<rect class="scc-month-bar ${cls}" x="${xx}" y="${T+plotH-h}" width="${barW}" height="${h}" rx="3"><title>${safe(x.from.label)} to ${safe(x.to.label)} · ${cls}: ${v.toFixed(1)}/month</title></rect>`;});labels+=`<text class="scc-month-label" x="${cx}" y="${H-B+20}" text-anchor="middle"><tspan x="${cx}" dy="0">${safe(x.from.label)}</tspan><tspan x="${cx}" dy="13">→ ${safe(x.to.label)}</tspan></text>`;});
+  return`<div class="scc-month-chart-shell"><h4>Average monthly movement between herd tests</h4><p class="context-note">Counts are monthlyised using the actual number of days between herd tests (30.44 days per month). Clinical mastitis is shown only where the Treatment Register covers the full interval.</p><div class="scc-month-chart-scroll"><svg class="scc-month-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly average new infections, cures and clinical mastitis cases by herd-test interval">${grid}<line class="scc-month-axis-line" x1="${L}" y1="${T+plotH}" x2="${W-R}" y2="${T+plotH}"></line>${bars}${labels}</svg></div><div class="scc-month-legend"><span><i class="new"></i>New infections / month</span><span><i class="cure"></i>Cures / month</span><span><i class="mastitis"></i>Clinical mastitis / month</span></div></div>`;
+}
 function renderSccTrends(trends,threshold){
   if(!els.sccTrends)return;
-  if(!trends?.currentIntervals?.length){
-    els.sccTrends.innerHTML='<p class="na-copy">N/A — at least two usable current-season herd-test columns are required for interval trend analysis.</p>';
-    return;
-  }
-  const rows=trends.currentIntervals.map(x=>`<tr><td><strong>${sccTrendIntervalLabel(x)}</strong></td><td>${fmt(x.usable)}</td><td class="scc-rate-cell">${sccTrendRateCell(x.newInfection,x.priorLow)}</td><td class="scc-rate-cell">${sccTrendRateCell(x.cured,x.priorHigh)}</td><td class="scc-rate-cell">${sccTrendRateCell(x.retainedHigh,x.priorHigh)}</td><td class="scc-rate-cell">${sccTrendRateCell(x.remainedLow,x.priorLow)}</td></tr>`).join('');
+  if(!trends?.currentIntervals?.length){els.sccTrends.innerHTML='<p class="na-copy">N/A — at least two usable current-season herd-test columns are required for interval trend analysis.</p>';return;}
   const latest=trends.currentIntervals[trends.currentIntervals.length-1];
   const snapshot=metricsHtml([
     ['Intervals analysed',fmt(trends.currentIntervals.length),`${fmt(trends.currentTests.length)} current-season herd tests`],
-    ['Latest interval',`${safe(latest.from.label)} → ${safe(latest.to.label)}`,`${fmt(latest.usable)} cows comparable`],
-    ['Latest new-infection rate',sccTrendRateText(latest.newInfection,latest.priorLow),'Denominator: cows low at previous H/T'],
-    ['Latest cure rate',sccTrendRateText(latest.cured,latest.priorHigh),'Denominator: cows high at previous H/T']
+    ['Latest interval',`${safe(latest.from.label)} → ${safe(latest.to.label)}`,`${fmt(latest.usable)} cows comparable · ${latest.intervalMonths?latest.intervalMonths.toFixed(1)+' months':'interval timing unavailable'}`],
+    ['Latest new-infection rate',sccTrendRateText(latest.newInfection,latest.priorLow),`Average ${sccTrendMonthlyText(latest.newPerMonth)}`],
+    ['Latest cure rate',sccTrendRateText(latest.cured,latest.priorHigh),`Average ${sccTrendMonthlyText(latest.curePerMonth)}`]
   ]);
+  const allRows=(trends.allSeasons||[]).slice().reverse().flatMap(season=>season.intervals.map((x,i)=>`<tr><td>${i===0?`<strong>${safe(season.label)}</strong>`:''}</td><td><strong>${sccTrendIntervalLabel(x)}</strong><small>${x.intervalMonths?x.intervalMonths.toFixed(1)+' months':''}</small></td><td>${fmt(x.usable)}</td><td class="scc-rate-cell">${sccTrendRateCell(x.newInfection,x.priorLow,x.newPerMonth)}</td><td class="scc-rate-cell">${sccTrendRateCell(x.cured,x.priorHigh,x.curePerMonth)}</td><td class="scc-rate-cell">${sccTrendRateCell(x.retainedHigh,x.priorHigh)}</td><td class="scc-rate-cell">${sccTrendRateCell(x.remainedLow,x.priorLow)}</td><td class="scc-rate-cell">${sccTrendMastitisCell(x)}</td></tr>`)).join('');
   let compareHtml='';
   if(trends.seasonComparisons.length){
-    const prevSeason=`${trends.seasonComparisons[0].previous.seasonYear}/${String(trends.seasonComparisons[0].previous.seasonYear+1).slice(-2)}`;
-    const compRows=trends.seasonComparisons.map(x=>`<tr><td><strong>${sccTrendIntervalLabel(x.current)}</strong></td><td>${sccTrendIntervalLabel(x.previous)}</td><td class="scc-compare-cell"><span>${sccTrendRateText(x.current.newInfection,x.current.priorLow)}</span><small>vs ${sccTrendRateText(x.previous.newInfection,x.previous.priorLow)}</small>${sccTrendDeltaCell(x.current.newRate,x.previous.newRate,'down')}</td><td class="scc-compare-cell"><span>${sccTrendRateText(x.current.cured,x.current.priorHigh)}</span><small>vs ${sccTrendRateText(x.previous.cured,x.previous.priorHigh)}</small>${sccTrendDeltaCell(x.current.cureRate,x.previous.cureRate,'up')}</td><td class="scc-compare-cell"><span>${sccTrendRateText(x.current.retainedHigh,x.current.priorHigh)}</span><small>vs ${sccTrendRateText(x.previous.retainedHigh,x.previous.priorHigh)}</small>${sccTrendDeltaCell(x.current.retainedRate,x.previous.retainedRate,'down')}</td></tr>`).join('');
-    compareHtml=`<div class="scc-trend-subsection"><h4>Same-stage season comparison</h4><p class="context-note">Current intervals are matched to the closest interval in ${safe(prevSeason)} when both herd-test boundaries fall within ${fmt(trends.matchToleranceDays)} days of the same stage of season. Green deltas moved in the favourable direction (lower new infection/retained-high, or higher cure); red deltas moved in the opposite direction. This is a trend flag, not a diagnosis.</p><div class="table-wrap no-max"><table class="compact-table scc-trend-table scc-season-table"><thead><tr><th>Current interval</th><th>Previous comparable interval</th><th>New infection</th><th>Cure</th><th>Retained high</th></tr></thead><tbody>${compRows}</tbody></table></div></div>`;
-  }else{
-    compareHtml=`<div class="scc-trend-subsection"><h4>Same-stage season comparison</h4><p class="na-copy">N/A — no comparable previous-season dated herd-test interval was available within the ${fmt(trends.matchToleranceDays)}-day matching tolerance.</p><p class="context-note">Leave older dated SCC herd-test columns in the MINDA export to enable season-on-season comparison. Legacy “Most recent / 2nd / 3rd…” headings can be compared within the current season but cannot be aligned reliably to a previous season.</p></div>`;
-  }
-  els.sccTrends.innerHTML=`<div class="scc-trend-snapshot">${snapshot}</div><div class="scc-trend-subsection"><h4>Within-season herd-test transitions</h4><p class="context-note">Only cows with a usable SCC at both tests are compared. New infection uses cows below ${fmt(threshold)} at the first test as its denominator; cure and retained-high use cows at or above ${fmt(threshold)} at the first test.</p><div class="table-wrap no-max"><table class="compact-table scc-trend-table"><thead><tr><th>Interval</th><th>Comparable cows</th><th>New infection</th><th>Cure</th><th>Retained high</th><th>Remained low</th></tr></thead><tbody>${rows}</tbody></table></div></div>${compareHtml}`;
+    const prevSeason=sccTrendSeasonLabel(trends.seasonComparisons[0].previous.seasonYear);
+    const compRows=trends.seasonComparisons.map(x=>`<tr><td><strong>${sccTrendIntervalLabel(x.current)}</strong></td><td>${sccTrendIntervalLabel(x.previous)}</td><td class="scc-compare-cell"><span>${sccTrendRateText(x.current.newInfection,x.current.priorLow)}</span><small>vs ${sccTrendRateText(x.previous.newInfection,x.previous.priorLow)}</small>${sccTrendDeltaCell(x.current.newRate,x.previous.newRate,'down')}</td><td class="scc-compare-cell"><span>${sccTrendRateText(x.current.cured,x.current.priorHigh)}</span><small>vs ${sccTrendRateText(x.previous.cured,x.previous.priorHigh)}</small>${sccTrendDeltaCell(x.current.cureRate,x.previous.cureRate,'up')}</td><td class="scc-compare-cell"><span>${sccTrendRateText(x.current.retainedHigh,x.current.priorHigh)}</span><small>vs ${sccTrendRateText(x.previous.retainedHigh,x.previous.priorHigh)}</small>${sccTrendDeltaCell(x.current.retainedRate,x.previous.retainedRate,'down')}</td><td class="scc-compare-cell"><span>${x.current.mastitisAvailable?sccTrendMonthlyText(x.current.mastitisPerMonth):'N/A'}</span><small>vs ${x.previous.mastitisAvailable?sccTrendMonthlyText(x.previous.mastitisPerMonth):'N/A'}</small></td></tr>`).join('');
+    compareHtml=`<div class="scc-trend-subsection"><h4>Same-stage season comparison</h4><p class="context-note">Current intervals are matched to the closest interval in ${safe(prevSeason)} when both herd-test boundaries fall within ${fmt(trends.matchToleranceDays)} days of the same stage of season. Green deltas moved in the favourable direction (lower new infection/retained-high, or higher cure); red deltas moved in the opposite direction. Mastitis/month is shown only where treatment-register coverage is available. This is a trend flag, not a diagnosis.</p><div class="table-wrap no-max"><table class="compact-table scc-trend-table scc-season-table"><thead><tr><th>Current interval</th><th>Previous comparable interval</th><th>New infection</th><th>Cure</th><th>Retained high</th><th>Clinical mastitis / month</th></tr></thead><tbody>${compRows}</tbody></table></div></div>`;
+  }else compareHtml=`<div class="scc-trend-subsection"><h4>Same-stage season comparison</h4><p class="na-copy">N/A — no comparable previous-season dated herd-test interval was available within the ${fmt(trends.matchToleranceDays)}-day matching tolerance.</p><p class="context-note">Leave older dated SCC herd-test columns in the MINDA export to enable season-on-season comparison. Legacy “Most recent / 2nd / 3rd…” headings can be compared within the current season but cannot be aligned reliably to a previous season.</p></div>`;
+  els.sccTrends.innerHTML=`<div class="scc-trend-snapshot">${snapshot}</div>${renderSccMonthlyChart(trends)}<div class="scc-trend-subsection"><h4>All available herd-test intervals</h4><p class="context-note">Every dated season found in the SCC export is listed below. Only cows with a usable SCC at both tests are compared. New infection uses cows below ${fmt(threshold)} at the first test as its denominator; cure and retained-high use cows at or above ${fmt(threshold)} at the first test.</p><div class="table-wrap no-max"><table class="compact-table scc-trend-table all-season-scc-table"><thead><tr><th>Season</th><th>Interval</th><th>Comparable cows</th><th>New infection</th><th>Cure</th><th>Retained high</th><th>Remained low</th><th>Clinical mastitis</th></tr></thead><tbody>${allRows}</tbody></table></div></div>${compareHtml}`;
 }
 
 function dryOffTiming(cow,seasonYear){
@@ -816,6 +869,7 @@ function buildResult(){
   const sccTrends=buildSccTrendAnalysis(state.herd.rows,hm,seasonYear,ts,herdTests);
   const dctCounts={};for(const c of cows)dctCounts[c.dct]=(dctCounts[c.dct]||0)+1;const clinical=dctCounts['Mastitis - Clinical']||0,subclinical=dctCounts['Mastitis - Subclinical']||0,sealantOnly=dctCounts['Teat Sealant only']||0,sa=dctCounts['SA DCT/Sealant Combo']||0,laBase=dctCounts['LA DCT/Sealant Combo']||0,saOrder=sa+(useLaThreshold?0:clinical+subclinical+laBase),laOrder=useLaThreshold?laBase+clinical+subclinical:0,sealantCows=sealantOnly+saOrder+laOrder,sealantTubes=sealantCows*4,saDctTubes=saOrder*4,laDctTubes=laOrder*4;const pregnant=cows.filter(c=>/pregnant/i.test(c.preg)).length;const pregnantSa=cows.filter(c=>/pregnant/i.test(c.preg)&&(c.dct==='SA DCT/Sealant Combo'||(!useLaThreshold&&['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct)))).length;const pregnantLa=useLaThreshold?cows.filter(c=>/pregnant/i.test(c.preg)&&['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct)).length:0;const pregnantSealant=cows.filter(c=>/pregnant/i.test(c.preg)&&c.dct==='Teat Sealant only').length;const emptyHeifers=cows.filter(c=>/empty/i.test(c.preg)&&c.yearBorn===seasonYear-2).length;
   const caseAnalysis=buildCaseAnalysis(mastitisRecords,herdById,seasonYear,peak,firstCalvers);
+  annotateSccTrendMastitis(sccTrends,allMastitisRecords,treatmentAudit.firstDate,treatmentAudit.lastDate);
   const treatmentResponse=buildPathogenTreatmentResponse(dairySmartSeason.records,mastitisRecords);
   const transitionCounts={'Cured':0,'Retained Infection':0,'New Infection':0,'Low SCC':0,'Missed H/T':0,'Not available':0};for(const c of cows)transitionCounts[c.dryPeriod.status]=(transitionCounts[c.dryPeriod.status]||0)+1;const transitionAvailable=cows.length-(transitionCounts['Not available']||0)-(transitionCounts['Missed H/T']||0);
   const prevProducts={},prevCowDct=new Set(),prevCowSeal=new Set(),prevTreatmentByCow=new Map();
@@ -839,11 +893,33 @@ function buildResult(){
   const dairySmartPathogens={},dairySmartGroups={'Gram positive':{},'Gram negative':{},'Contagious':{},'No bacterial growth':{},'Other / unclassified':{}};for(const rec of dairySmartSeason.records){const label=rec.pathogen||rec.diagnosis||rec.status||'Pending / unclassified';dairySmartPathogens[label]=(dairySmartPathogens[label]||0)+1;const g=rec.group||'Other / unclassified';dairySmartGroups[g][label]=(dairySmartGroups[g][label]||0)+1;}
   const expectedDates=cows.map(c=>c.expectedCalving).filter(Boolean),calvingStart=expectedDates.length?new Date(Math.min(...expectedDates.map(d=>d.getTime()))):null,midCalving=median(expectedDates);
   const coverage={preg:cows.filter(c=>c.preg).length,bcs:cows.filter(c=>c.bcs!=null).length,expected:cows.filter(c=>c.expectedCalving).length,latestScc:recent.length,transition:transitionAvailable,caseCalving:caseAnalysis.timing.matched,caseTotal:caseAnalysis.cases.length,mastitisRecognised:allMastitisRecords.length,mastitisInSeason:mastitisRecords.length,mastitisOutOfSeason,mastitisUndated,dctLoaded:dctRecords.length>0,dctDuplicateCows:previousDryOff.duplicateCowIds.length,treatmentTotalRows:treatmentAudit.totalRows,treatmentIgnoredRows:treatmentAudit.ignoredRows,treatmentStartsLate:treatmentAudit.startsLate,treatmentFirstDate:treatmentAudit.firstDate,treatmentRecommendedStart:treatmentAudit.recommendedStart,nextDryOffRows:treatmentAudit.nextDctRows,mastaplexLoaded:!!state.mastaplex,mastaplexRecognised:mastaSeason.recognised,mastaplexInSeason:mastaSeason.inSeason,mastaplexOutOfSeason:mastaSeason.outOfSeason,mastaplexUndated:mastaSeason.undated,mastaplexDateHeader:mastaSeason.dateHeader,mastaplexFirstParsed:mastaSeason.firstParsed,mastaplexLastParsed:mastaSeason.lastParsed,dairySmartLoaded:!!state.dairysmart,dairySmartRecognised:dairySmartSeason.recognised,dairySmartInSeason:dairySmartSeason.inSeason,dairySmartOutOfSeason:dairySmartSeason.outOfSeason,dairySmartUndated:dairySmartSeason.undated,dairySmartDateHeader:dairySmartSeason.dateHeader,dairySmartFirstParsed:dairySmartSeason.firstParsed,dairySmartLastParsed:dairySmartSeason.lastParsed};
-  return{cows,peak,firstCalvers,recent,sccBuckets,dctCounts,clinical,subclinical,sealantOnly,sa,saOrder,laBase,laOrder,sealantCows,sealantTubes,saDctTubes,laDctTubes,pregnant,pregnantSa,pregnantLa,pregnantSealant,emptyHeifers,caseAnalysis,transitionCounts,transitionAvailable,dctRecords,previousDryOff,treatmentAudit,prevProducts,prevCowDct,prevCowSeal,prevComboCurrent,prevSealantOnlyCurrent,prevComboMastitis,prevSealantOnlyMastitis,species,mastaplexGroups,dairySmartPathogens,dairySmartGroups,dairySmartRecords:dairySmartSeason.records,treatmentResponse,calvingStart,midCalving,coverage,seasonWindow,herdTests,sccVerification,sccTrends,threshold:ts,laThreshold:la,useLaThreshold};
+  return{cows,peak,firstCalvers,recent,sccBuckets,dctCounts,clinical,subclinical,sealantOnly,sa,saOrder,laBase,laOrder,sealantCows,sealantTubes,saDctTubes,laDctTubes,pregnant,pregnantSa,pregnantLa,pregnantSealant,emptyHeifers,caseAnalysis,transitionCounts,transitionAvailable,dctRecords,previousDryOff,treatmentAudit,prevProducts,prevCowDct,prevCowSeal,prevComboCurrent,prevSealantOnlyCurrent,prevComboMastitis,prevSealantOnlyMastitis,species,mastaplexGroups,mastaplexPlateCounts:mastaSeason.plateCounts,mastaplexPlatesTotal:mastaSeason.platesTotal,dairySmartPathogens,dairySmartGroups,dairySmartRecords:dairySmartSeason.records,treatmentResponse,calvingStart,midCalving,coverage,seasonWindow,herdTests,sccVerification,sccTrends,threshold:ts,laThreshold:la,useLaThreshold};
 }
 
 function metricsHtml(items){return`<div class="metric-list">${items.map(([a,b,c])=>`<div class="metric-row"><span class="metric-name">${safe(a)}</span><span class="metric-value"><strong>${safe(b)}</strong>${c?`<small>${safe(c)}</small>`:''}</span></div>`).join('')}</div>`}
 function barsHtml(items,total){return items.map(([name,n])=>`<div class="bar-row"><div class="bar-label"><span class="bar-name">${safe(name)}</span><span class="bar-value"><strong>${fmt(n)}</strong>${total?`<small>${pct(n,total)}</small>`:''}</span></div><div class="bar-track"><div class="bar-fill" style="width:${total?Math.min(100,n/total*100):0}%"></div></div></div>`).join('')}
+function udderDistributionHtml(quarters,total){
+  const keys=['LF','RF','LR','RR'],vals=keys.map(k=>quarters[k]||0),max=Math.max(1,...vals);
+  if(!vals.some(Boolean))return'<p class="na-copy">N/A — no single-quarter information detected.</p>';
+  const cell=k=>{const n=quarters[k]||0,share=total?n/total*100:0,intensity=Math.max(.08,n/max*.55);return`<div class="udder-quarter" style="--quarter-share:${share.toFixed(1)}%;--quarter-intensity:${intensity.toFixed(2)}"><span class="udder-code">${k}</span><strong>${fmt(n)}</strong><small>${total?pct(n,total):'—'}</small></div>`;};
+  const multi=quarters.Multi||0,missing=quarters['No quarter']||0;
+  return`<div class="udder-visual"><div class="udder-axis-label front">Front</div><div class="udder-grid">${cell('LF')}${cell('RF')}${cell('LR')}${cell('RR')}</div><div class="udder-axis-label rear">Rear</div></div><div class="udder-extra"><span><b>${fmt(multi)}</b> Multi-quarter</span><span><b>${fmt(missing)}</b> Quarter not recorded</span></div><p class="context-note">Each box represents one udder quarter. Percentages use all clinical case events as the denominator; multi-quarter cases are shown separately rather than duplicated across quarters.</p>`;
+}
+function piePoint(cx,cy,r,angle){const a=(angle-90)*Math.PI/180;return{x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)}}
+function pieSlicePath(cx,cy,r,start,end){const a=piePoint(cx,cy,r,start),b=piePoint(cx,cy,r,end),large=end-start>180?1:0;return`M ${cx} ${cy} L ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)} Z`;}
+function mastaplexPieHtml(items){
+  if(!items?.length)return'';
+  const sorted=items.slice().sort((a,b)=>b[1]-a[1]),head=sorted.slice(0,6),rest=sorted.slice(6).reduce((a,x)=>a+x[1],0),shown=rest?[...head,['Other results',rest]]:head,total=shown.reduce((a,x)=>a+x[1],0);
+  if(!total)return'';
+  const colors=['#5c4b3a','#5f7f8f','#c99e72','#7b9270','#a79075','#8a6f63','#b9ada1'];let angle=0,paths='';
+  shown.forEach(([name,n],i)=>{const sweep=n/total*360;if(sweep>=359.999)paths+=`<circle cx="110" cy="110" r="88" fill="${colors[i%colors.length]}"><title>${safe(name)}: ${fmt(n)}</title></circle>`;else{paths+=`<path d="${pieSlicePath(110,110,88,angle,angle+sweep)}" fill="${colors[i%colors.length]}"><title>${safe(name)}: ${fmt(n)} (${pct(n,total)})</title></path>`;}angle+=sweep;});
+  const legend=shown.map(([name,n],i)=>`<div class="mastaplex-pie-legend-row"><i style="background:${colors[i%colors.length]}"></i><span>${safe(name)}</span><strong>${fmt(n)}</strong><small>${pct(n,total)}</small></div>`).join('');
+  return`<section class="mastaplex-pie-card"><h4>Culture-result distribution</h4><div class="mastaplex-pie-layout"><svg class="mastaplex-pie" viewBox="0 0 220 220" role="img" aria-label="Mastaplex cultured growth distribution">${paths}<circle cx="110" cy="110" r="42" fill="#fff"></circle><text x="110" y="105" text-anchor="middle" class="mastaplex-pie-total">${fmt(total)}</text><text x="110" y="124" text-anchor="middle" class="mastaplex-pie-label">results</text></svg><div class="mastaplex-pie-legend">${legend}</div></div></section>`;
+}
+function mastaplexPlateHtml(counts,total){
+  const items=Object.entries(counts||{}).sort((a,b)=>b[1]-a[1]);if(!items.length)return'';
+  return`<section class="mastaplex-plate-card"><h4>Plates / cartridges used</h4><div class="plate-total"><strong>${fmt(total)}</strong><span>Total tests in selected season</span></div><div class="plate-list">${items.map(([name,n])=>`<div><span>${safe(name)}</span><strong>${fmt(n)}</strong><small>${pct(n,total)}</small></div>`).join('')}</div><p class="context-note">Counts use the exported Product / plate-type field. No-growth and not-evaluated tests are included because a plate/cartridge was still used.</p></section>`;
+}
 function statusBadge(text,tone='neutral'){return`<span class="status-badge ${tone}">${safe(text)}</span>`}
 function coverageBox(label,have,total,note=''){const available=total?have/total:null,tone=available==null?'neutral':available>=.95?'good':available>=.7?'warn':'bad';const value=total?`${fmt(have)} / ${fmt(total)} · ${pct(have,total)}`:safe(have);return`<div class="coverage-item ${tone}"><b>${safe(label)}</b><strong>${value}</strong>${note?`<span>${safe(note)}</span>`:''}</div>`}
 function ratioPct(v,d=1){return v==null?'N/A':`${(v*100).toFixed(d)}%`}
@@ -975,7 +1051,7 @@ function renderResult(r){
   const t=r.caseAnalysis.timing;els.caseTiming.innerHTML=metricsHtml([['0–7 days',fmt(t.d0_7),`${pct(t.d0_7,t.matched)} of matched cases`],['8–30 days',fmt(t.d8_30),`${pct(t.d8_30,t.matched)} of matched cases`],['Over 30 days',fmt(t.over30),`${pct(t.over30,t.matched)} of matched cases`],['Pre-calving',fmt(t.pre),`${pct(t.pre,t.matched)} of matched cases`],['Timing unavailable',fmt(t.unavailable),'Missing/unusable calving-date match'],['Usable timing coverage',`${fmt(t.matched)} / ${fmt(r.caseAnalysis.cases.length)}`,pct(t.matched,r.caseAnalysis.cases.length)]]);
   els.caseSummary.innerHTML=metricsHtml([['Cows with mastitis case events',fmt(r.caseAnalysis.uniqueCows)],['Repeat cows',fmt(r.caseAnalysis.repeatCows),`${pct(r.caseAnalysis.repeatCows,r.peak)} of peak cows`],['Repeat cow + same quarter',fmt(r.caseAnalysis.repeatQuarterCows)],['Ab + NSAID combination cases',fmt(r.caseAnalysis.combo),`${pct(r.caseAnalysis.combo,r.caseAnalysis.cases.length)} of clinical case events`],['Extended antibiotic cases (>3 doses)',fmt(r.caseAnalysis.extended)],['Treatment change within same case',fmt(r.caseAnalysis.txChanges)],['Historic-animal mastitis cases (H)',fmt(r.caseAnalysis.historicUnmatchedCases),`${fmt(r.caseAnalysis.historicUnmatchedCows)} cow${r.caseAnalysis.historicUnmatchedCows===1?'':'s'} · included in season totals`],['Other unmatched mastitis cases',fmt(r.caseAnalysis.otherUnmatchedCases),r.caseAnalysis.otherUnmatchedCases?`${fmt(r.caseAnalysis.otherUnmatchedCows)} cow${r.caseAnalysis.otherUnmatchedCows===1?'':'s'} · check cow IDs / herd-file coverage`:'No unexplained unmatched cases']]);
   const products=Object.entries(r.caseAnalysis.productCounts).sort((a,b)=>b[1]-a[1]);els.drugSummary.innerHTML=products.length?amrBarsHtml(products,r.caseAnalysis.antibioticRows.length)+`<div class="amr-legend"><span>${amrBadgeHtml({category:'green'})} first-line</span><span>${amrBadgeHtml({category:'yellow'})} restricted</span><span>${amrBadgeHtml({category:'red'})} critically important</span></div><p class="amr-note">NZVA traffic-light category by recognised active ingredient. This trial build first checks the existing curated product mappings, then matches unknown trade names against the bundled MPI ACVM register and classifies only recognised ingredients. Combination products use the highest recognised ingredient category. Unknown or ambiguous products remain Unclassified. ${safe(AMR_CATALOGUE_VERSION)}.</p>`+metricsHtml([['Antibiotic treatment rows',fmt(r.caseAnalysis.antibioticRows.length)],['NSAID treatment rows',fmt(r.caseAnalysis.nsaidRows.length)],['NSAID-paired case events',fmt(r.caseAnalysis.combo)]]):'<p class="na-copy">N/A — no antibiotic treatment products detected.</p>';
-  const q=Object.entries(r.caseAnalysis.quarters).filter(([,n])=>n>0);els.quarterSummary.innerHTML=q.length?barsHtml(q,r.caseAnalysis.cases.length)+`<p class="context-note">Percentages use clinical case events as the denominator. A multi-quarter case is counted once under Multi.</p>`:'<p class="na-copy">N/A — no quarter information detected.</p>';
+  const q=Object.entries(r.caseAnalysis.quarters).filter(([,n])=>n>0);els.quarterSummary.innerHTML=q.length?udderDistributionHtml(r.caseAnalysis.quarters,r.caseAnalysis.cases.length):'<p class="na-copy">N/A — no quarter information detected.</p>';
   if(r.sccVerification?.length){
     const verificationRows=r.sccVerification.map(x=>r.useLaThreshold?`<tr><td><strong>${safe(x.label)}</strong></td><td>${fmt(x.tested)}</td><td>${fmt(x.missing)}</td><td>${fmt(x.belowThreshold)}</td><td>${fmt(x.shortActingBand)}</td><td>${fmt(x.longActingBand)}</td><td>${fmt(x.over500)}</td><td>${fmt(x.over1000)}</td></tr>`:`<tr><td><strong>${safe(x.label)}</strong></td><td>${fmt(x.tested)}</td><td>${fmt(x.missing)}</td><td>${fmt(x.belowThreshold)}</td><td>${fmt(x.shortActingBand)}</td><td>${fmt(x.over500)}</td><td>${fmt(x.over1000)}</td></tr>`).join('');
     const herdMap=state.herd?.map||{};
@@ -1020,7 +1096,8 @@ function renderResult(r){
       const groupMetrics=metricsHtml([['Gram-positive growths',fmt(gpN),bacterialN?pct(gpN,bacterialN)+' of classified bacterial growths':'No classified bacterial growths'],['Gram-negative growths',fmt(gnN),bacterialN?pct(gnN,bacterialN)+' of classified bacterial growths':'No classified bacterial growths']]);
       const groupBlock=(title,items,cls)=>`<section class="mastaplex-group ${cls}"><h4>${safe(title)}</h4>${items.length?barsHtml(items,Math.max(1,total)):'<p class="na-copy">None detected.</p>'}</section>`;
       const otherItems=[...ng,...mix,...other].sort((a,b)=>b[1]-a[1]);
-      els.mastaplexSummary.innerHTML=`<div class="mastaplex-overview">${groupMetrics}</div><div class="mastaplex-group-grid">${groupBlock('Gram-positive organisms',gp,'gram-positive')}${groupBlock('Gram-negative organisms',gn,'gram-negative')}</div>${otherItems.length?`<div class="mastaplex-other">${groupBlock('Other Mastaplex results',otherItems,'other-results')}</div>`:''}<p class="context-note">Only Mastaplex results dated within ${safe(r.seasonWindow.label)} are included. Gram percentages compare classified bacterial growths only. No-growth, mixed/contaminated and unclassified results are shown separately. ${fmt(r.coverage.mastaplexOutOfSeason)} result${r.coverage.mastaplexOutOfSeason===1?' was':'s were'} outside the selected season and ${fmt(r.coverage.mastaplexUndated)} result${r.coverage.mastaplexUndated===1?' was':'s were'} undated; these were excluded.</p>`;
+      const visualRow=`<div class="mastaplex-visual-grid">${mastaplexPieHtml(sp)}${mastaplexPlateHtml(r.mastaplexPlateCounts,r.mastaplexPlatesTotal)}</div>`;
+      els.mastaplexSummary.innerHTML=`<div class="mastaplex-overview">${groupMetrics}</div>${visualRow}<div class="mastaplex-group-grid">${groupBlock('Gram-positive organisms',gp,'gram-positive')}${groupBlock('Gram-negative organisms',gn,'gram-negative')}</div>${otherItems.length?`<div class="mastaplex-other">${groupBlock('Other Mastaplex results',otherItems,'other-results')}</div>`:''}<p class="context-note">Only Mastaplex results dated within ${safe(r.seasonWindow.label)} are included. Gram percentages compare classified bacterial growths only. No-growth, mixed/contaminated and unclassified results are shown separately. Plate/cartridge totals use the exported Product field and include all dated tests in the selected season. ${fmt(r.coverage.mastaplexOutOfSeason)} result${r.coverage.mastaplexOutOfSeason===1?' was':'s were'} outside the selected season and ${fmt(r.coverage.mastaplexUndated)} result${r.coverage.mastaplexUndated===1?' was':'s were'} undated; these were excluded.</p>`;
     }else els.mastaplexSummary.innerHTML=`<p class="na-copy">Mastaplex file loaded, but no cultured-growth results fell within ${safe(r.seasonWindow.label)}.</p><p class="context-note">Date column used: <strong>${safe(r.coverage.mastaplexDateHeader||'not detected')}</strong>. ${r.coverage.mastaplexFirstParsed?`Parsed date range: ${safe(isoDate(r.coverage.mastaplexFirstParsed))}–${safe(isoDate(r.coverage.mastaplexLastParsed))}. `:''}${fmt(r.coverage.mastaplexOutOfSeason)} result${r.coverage.mastaplexOutOfSeason===1?' was':'s were'} outside the selected season and ${fmt(r.coverage.mastaplexUndated)} result${r.coverage.mastaplexUndated===1?' was':'s were'} undated; these were excluded.</p>`;
   }else els.mastaplexSummary.innerHTML='<p class="na-copy">N/A — Mastaplex data not supplied.</p>';
 

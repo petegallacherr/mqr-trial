@@ -1,14 +1,25 @@
+MQR & DCT Consult — Draft 0.7.54
+
+Change in 0.7.54:
+- Extends SCC herd-test transition analysis across every dated season available in the SCC export, rather than only the selected season.
+- Monthlyises new infections and cures using the actual days between herd tests (30.44 days/month).
+- Adds clinical mastitis case counts and cases/month to each SCC interval when the full Treatment Register covers that interval; otherwise mastitis context is shown as unavailable rather than zero.
+- Adds an SCC interval chart comparing average new infections/month, cures/month and clinical mastitis cases/month.
+- Retains same-stage season-on-season comparison with the existing 45-day boundary tolerance.
+- Replaces the quarter-distribution bars with a four-box udder visual (LF/RF/LR/RR), keeping multi-quarter and unrecorded-quarter cases separate.
+- Adds a Mastaplex/Mastatest culture-result pie/donut visual while retaining the detailed organism groupings.
+- Detects Mastatest Product / plate-type fields and reports total plates/cartridges used by type within the selected season, including no-growth and not-evaluated tests.
+- Adds recovery for Mastatest rows containing unquoted commas in the free-text Reference field so the trailing Product/plate type remains correctly aligned.
+- Service-worker/cache assets bumped to v0754.
+
 MQR & DCT Consult — Draft 0.7.53
 
 Change in 0.7.53:
-- Adds SCC herd-test-to-herd-test transition analysis using the configured SCC threshold.
-- Reports new-infection, cure, retained-high and remained-low rates with the correct at-risk denominators.
-- Adds same-stage season-on-season comparison when dated historical SCC columns are available.
-- Previous-season intervals are matched only when both herd-test boundaries are within 45 days of the equivalent current-season stage; otherwise the comparison is reported as unavailable.
-- Missing/zero SCC is excluded from each interval comparison rather than treated as a true SCC result.
-- Legacy undated H/T headings still support within-season transitions but not season-on-season alignment.
-- Adds favourable/unfavourable percentage-point direction flags as descriptive trend indicators, not diagnostic conclusions.
-- Service-worker/cache assets bumped to v0753.
+- Added SCC herd-test-to-herd-test transition analysis using the configured SCC threshold.
+- Added new-infection, cure, retained-high and remained-low rates with correct at-risk denominators.
+- Added same-stage season-on-season comparison when dated historical SCC columns are available.
+- Uses a 45-day matching tolerance for equivalent herd-test boundaries.
+- Missing/zero SCC is excluded rather than treated as a true SCC result.
 
 MQR & DCT Consult — Draft 0.7.52
 

@@ -502,7 +502,7 @@
 @media(max-width:900px){.treatment-audit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.treatment-audit-head{align-items:flex-start;flex-direction:column}}
 
 
-/* v0.7.53 — SCC herd-test interval and season-on-season trend analysis */
+/* v0.7.54 — SCC herd-test interval and season-on-season trend analysis */
 .scc-trends-card{border-left:5px solid var(--tan)}
 .scc-trend-snapshot{margin:12px 0 16px}
 .scc-trend-subsection{margin-top:18px}
@@ -527,4 +527,56 @@
   .scc-trend-table{min-width:0;width:100%;font-size:8.5px}
   .scc-trend-table th,.scc-trend-table td{padding:5px 4px}
   .scc-trend-delta{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;font-size:8px;padding:2px 4px}
+}
+
+/* v0.7.54 — longitudinal SCC trends, udder quarter visual, Mastaplex pie + plate utilisation */
+.udder-visual{margin:8px auto 12px;max-width:320px;text-align:center}
+.udder-axis-label{font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:5px 0}
+.udder-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.udder-quarter{position:relative;overflow:hidden;min-height:92px;border:1px solid var(--line);border-radius:18px;padding:11px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(90deg,rgba(201,158,114,var(--quarter-intensity)) var(--quarter-share),#fff var(--quarter-share));box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.udder-quarter .udder-code{font-size:11px;font-weight:900;letter-spacing:.08em;color:var(--brown)}
+.udder-quarter strong{font-size:24px;line-height:1.05;color:var(--ink)}
+.udder-quarter small{font-size:10px;color:var(--muted);font-weight:750}
+.udder-extra{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0 2px}
+.udder-extra span{border:1px solid var(--line);border-radius:999px;padding:5px 8px;background:#faf8f5;font-size:10px;color:var(--muted)}
+.udder-extra b{color:var(--ink);margin-right:3px}
+
+.mastaplex-visual-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,.75fr);gap:14px;margin:0 0 14px}
+.mastaplex-pie-card,.mastaplex-plate-card{border:1px solid var(--line);border-radius:11px;background:#fff;padding:12px;break-inside:avoid}
+.mastaplex-pie-card h4,.mastaplex-plate-card h4{margin:0 0 10px;color:var(--brown);font-size:13px}
+.mastaplex-pie-layout{display:grid;grid-template-columns:190px 1fr;gap:12px;align-items:center}
+.mastaplex-pie{width:190px;height:190px;display:block;margin:auto}
+.mastaplex-pie-total{font-size:24px;font-weight:900;fill:#45392f}
+.mastaplex-pie-label{font-size:11px;font-weight:750;fill:#7b7168}
+.mastaplex-pie-legend{display:grid;gap:6px}
+.mastaplex-pie-legend-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:6px;align-items:center;font-size:10px}
+.mastaplex-pie-legend-row i{width:10px;height:10px;border-radius:3px}
+.mastaplex-pie-legend-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mastaplex-pie-legend-row strong{font-size:11px}
+.mastaplex-pie-legend-row small{color:var(--muted);min-width:34px;text-align:right}
+.plate-total{display:flex;align-items:baseline;gap:9px;border-bottom:1px solid var(--line);padding:1px 0 10px;margin-bottom:6px}
+.plate-total strong{font-size:28px;color:var(--brown)}
+.plate-total span{font-size:10px;color:var(--muted)}
+.plate-list>div{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #eee9e4;font-size:11px}
+.plate-list>div:last-child{border-bottom:0}.plate-list strong{font-size:13px}.plate-list small{color:var(--muted);min-width:42px;text-align:right}
+
+.scc-month-chart-shell{margin:14px 0 18px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 12px 9px}
+.scc-month-chart-shell h4{margin:0 0 3px;color:var(--brown)}
+.scc-month-chart-scroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.scc-month-chart{display:block;width:100%;min-width:900px;height:auto}
+.scc-month-grid{stroke:#ebe5df;stroke-width:1}.scc-month-axis-line{stroke:#8a7c70;stroke-width:1.2}
+.scc-month-axis{fill:#756b62;font-size:10px}.scc-month-label{fill:#5c4b3a;font-size:9px;font-weight:750}
+.scc-month-bar.new{fill:#b65d54}.scc-month-bar.cure{fill:#5e8a69}.scc-month-bar.mastitis{fill:#c99e72}
+.scc-month-legend{display:flex;gap:15px;flex-wrap:wrap;justify-content:center;margin:4px 0 0;font-size:10px;font-weight:750;color:var(--muted)}
+.scc-month-legend span{display:inline-flex;align-items:center;gap:5px}.scc-month-legend i{width:11px;height:9px;border-radius:2px;display:inline-block}.scc-month-legend i.new{background:#b65d54}.scc-month-legend i.cure{background:#5e8a69}.scc-month-legend i.mastitis{background:#c99e72}
+.all-season-scc-table td:nth-child(2) small{display:block;color:var(--muted);font-size:8px;margin-top:2px}
+
+@media(max-width:900px){.mastaplex-visual-grid{grid-template-columns:1fr}.mastaplex-pie-layout{grid-template-columns:160px 1fr}.mastaplex-pie{width:160px;height:160px}}
+@media(max-width:600px){.udder-quarter{min-height:78px}.mastaplex-pie-layout{grid-template-columns:1fr}.scc-month-chart{min-width:780px}}
+@media print{
+  .udder-visual,.mastaplex-pie-card,.mastaplex-plate-card,.scc-month-chart-shell{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .mastaplex-visual-grid{grid-template-columns:1.25fr .75fr}
+  .mastaplex-pie-layout{grid-template-columns:150px 1fr}.mastaplex-pie{width:150px;height:150px}
+  .scc-month-chart-scroll{overflow:visible}.scc-month-chart{min-width:0;width:100%}
+  .all-season-scc-table{font-size:7.7px}.all-season-scc-table th,.all-season-scc-table td{padding:4px 3px}
 }
