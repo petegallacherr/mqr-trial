@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#5c4b3a" />
-  <title>MQR & DCT Consult — Draft 0.7.52</title>
+  <title>MQR & DCT Consult — Draft 0.7.53</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=0752" />
+  <link rel="stylesheet" href="styles.css?v=0753" />
 </head>
 <body>
   <header class="topbar">
@@ -15,7 +15,7 @@
       <h1>MQR & DCT Consult</h1>
       <p class="subtitle">Milk quality review, treatment analysis and dry cow consultation from farm data exports.</p>
     </div>
-    <span class="pill">Draft 0.7.52</span>
+    <span class="pill">Draft 0.7.53</span>
   </header>
 
   <main class="page-shell">
@@ -45,7 +45,7 @@
           <table class="instructions-table">
             <thead><tr><th>File</th><th>Where / what to export</th><th>What the app does</th></tr></thead>
             <tbody>
-              <tr><td><strong>A · Herd / SCC</strong><br><span class="required">Required</span></td><td>Original MINDA Somatic Cell Count report. Leave all herd-test columns in the file. Remove the “PW”, “Current SCC Exceeded” and “Previous SCC Exceeded” columns. Add the current season’s "BCS", “Calving Date” and “Pregnancy Diagnosis”, and the next season’s “Expected Calving Date”.</td><td>Dated SCC headings are used to identify the selected season and lock the current-season herd-test count. Older “Most recent / 2nd / 3rd…” files can still be used but require manual confirmation.</td></tr>
+              <tr><td><strong>A · Herd / SCC</strong><br><span class="required">Required</span></td><td>Original MINDA Somatic Cell Count report. Leave all herd-test columns in the file. Remove the “PW”, “Current SCC Exceeded” and “Previous SCC Exceeded” columns. Add the current season’s “Calving Date” and “Pregnancy Diagnosis”, and the next season’s “Expected Calving Date”.</td><td>Dated SCC headings are used to identify the selected season and lock the current-season herd-test count. Older dated SCC columns are retained for herd-test and season-on-season trend comparison. “Most recent / 2nd / 3rd…” files can still be used but require manual confirmation and cannot be aligned reliably between seasons.</td></tr>
               <tr><td><strong>B · Full Treatment Register</strong><br><span class="required">Required</span></td><td>One unfiltered MINDA Treatment Register from <strong>1 March immediately before the selected season</strong> through to the current date. For a 2025/26 review, export from 1 March 2025 onward.</td><td>The app automatically separates current-season mastitis, previous DCT/ITS, later dry-off treatments and unrelated treatments. Mastitis is classified from the recorded condition rather than medicine name.</td></tr>
               <tr><td><strong>C · Mastaplex / Mastatest</strong><br><span class="optional">Optional</span></td><td>Client culture-results export. It may contain more than one season.</td><td>Only results dated from 1 June to 31 May of the selected season are included. Out-of-season and undated results are excluded and reported in Data coverage.</td></tr>
               <tr><td><strong>D · DairySmart</strong><br><span class="optional">Optional</span></td><td>DairySmart mastitis sample-results CSV/export. It may contain more than one season.</td><td>The app reads cow number, sample date, teat/quarter, pathogen result/status and diagnosis, then includes only results from the selected 1 June–31 May season.</td></tr>
@@ -160,7 +160,7 @@
         <article class="upload-card">
           <div class="upload-number">A</div>
           <h3>Herd / SCC data <span class="required">Required</span></h3>
-          <p>Original MINDA Somatic Cell Count CSV. The site reads herd-test month/year from the SCC headings and selects the relevant season automatically.</p>
+          <p>Original MINDA Somatic Cell Count CSV. The site reads herd-test month/year from the SCC headings, selects the relevant season automatically, and uses older dated tests for same-stage season comparison when available.</p>
           <label class="file-button">Choose file<input id="herdFile" type="file" accept=".csv,.xlsx,.xls" /></label>
           <div id="herdStatus" class="file-status neutral">No file loaded</div>
         </article>
@@ -319,6 +319,17 @@
         <div id="sccVerification"></div>
       </article>
 
+      <article class="report-card full-width scc-trends-card">
+        <div class="card-title-row">
+          <div>
+            <h3>SCC trends — herd-test transitions</h3>
+            <p>Tracks new infection, cure and retained-high rates between successive herd tests, with same-stage season-on-season comparison when older dated SCC tests are available.</p>
+          </div>
+          <span class="mini-note">Within season + season on season</span>
+        </div>
+        <div id="sccTrends"></div>
+      </article>
+
       <div class="report-grid post-mastitis-secondary">
         <article class="report-card">
           <h3>Case timing from calving</h3>
@@ -417,7 +428,7 @@
     </section>
   </main>
 
-  <script src="mpi-acvm-products.js?v=0752"></script>
-  <script defer src="app.js?v=0752"></script>
+  <script src="mpi-acvm-products.js?v=0753"></script>
+  <script defer src="app.js?v=0753"></script>
 </body>
 </html>
